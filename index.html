@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;700;800;900&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="./style.css?v=3">
+  <link rel="stylesheet" href="./style.css?v=4">
 </head>
 <body data-bride="nino">
   <!-- GPU-friendly static gradient sky + lightweight hardware-accelerated bride FX stage -->
@@ -42,6 +42,13 @@
     </div>
 
     <div id="catalogControls" class="catalog-controls hidden">
+      <div id="cityBar" class="city-bar">
+        <span id="cityLbl" class="city-lbl">📍 Склад:</span>
+        <div class="city-seg">
+          <button id="cityMinskBtn" class="city-pill active" data-city="minsk" type="button">Минск</button>
+          <button id="cityBorisovBtn" class="city-pill" data-city="borisov" type="button">Борисов</button>
+        </div>
+      </div>
       <div class="search-row">
         <div class="search-wrap">
           <span class="search-ico">🔍</span>
@@ -64,7 +71,7 @@
   <div id="modalRoot" class="modal-backdrop hidden"></div>
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-  <script src="./config.js?v=3"></script>
-  <script src="./app.js?v=3"></script>
+  <script src="./config.js?v=4"></script>
+  <script src="./app.js?v=4"></script>
 </body>
 </html>
