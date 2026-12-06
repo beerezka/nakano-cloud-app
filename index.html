@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <title>Vape Shop</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <div class="sky" aria-hidden="true"></div>
+  <div id="petals" class="petals" aria-hidden="true"></div>
+
+  <header id="appHeader">
+    <div class="hero">
+      <div class="top-actions">
+        <button id="langBtn" class="pill-btn" type="button" title="Язык / Language">RU</button>
+        <div class="top-right">
+          <button id="myOrdersBtn" class="pill-btn hidden" type="button">📦 Заказы</button>
+          <button id="adminBtn" class="pill-btn admin-pill hidden" type="button">
+            🔧 Админ <span id="adminBadge" class="mini-badge hidden">0</span>
+          </button>
+        </div>
+      </div>
+      <div class="ribbons" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+      <h1 id="shopName">Vape Shop</h1>
+      <div id="shopTagline" class="tagline">✿ пять оттенков вкуса ✿</div>
+    </div>
+
+    <div id="catalogControls" class="catalog-controls hidden">
+      <div class="search-wrap">
+        <span class="search-ico">🔍</span>
+        <input id="searchInput" type="search" autocomplete="off" placeholder="Поиск вкуса или линейки…">
+        <button id="searchClear" class="search-clear hidden" type="button" aria-label="Очистить">✕</button>
+      </div>
+      <div id="chips" class="chips"></div>
+    </div>
+  </header>
+
+  <main id="view"></main>
+
+  <div id="cartBar" class="cartbar hidden">
+    <button id="cartBtn" type="button"></button>
+  </div>
+
+  <div id="modalRoot" class="modal-backdrop hidden"></div>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script src="./config.js"></script>
+  <script src="./app.js"></script>
+</body>
+</html>
