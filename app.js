@@ -422,7 +422,7 @@ let adm = {
   hasNotifyBot: false,
   categories: [],
   products: [],
-  prodWarehouse: "all",
+  prodWarehouse: "minsk",
   prodCatFilter: 0,
   prodSearch: "",
   statsWarehouse: "all",
@@ -843,6 +843,10 @@ const catName = (catId, list = cats) => (list.find((c) => c.id === catId) || {})
 
 function whStock(p, wh = activeWarehouse) {
   if (!p) return 0;
+  if (p.warehouse) {
+    if (p.warehouse !== wh) return 0;
+    return p.stock == null ? null : Number(p.stock);
+  }
   if (p.stock_minsk === null && p.stock_borisov === null && p.stock === null) return null;
   if (wh === "borisov") {
     return p.stock_borisov !== undefined ? (p.stock_borisov === null ? null : Number(p.stock_borisov)) : 0;
@@ -854,6 +858,8 @@ function whStock(p, wh = activeWarehouse) {
 }
 
 function isAvailInWh(p, wh = activeWarehouse) {
+  if (!p) return false;
+  if (p.warehouse && p.warehouse !== wh) return false;
   const s = whStock(p, wh);
   return s === null || s > 0;
 }
@@ -982,10 +988,11 @@ const DEMO_DB = {
     { id: 4, name: "Картриджи" },
   ],
   products: [
-    { id: 1, category_id: 1, name: "Лимонад груша лимон", description: "лимонад и грушевое ситро · 50mg · 30 мл", price: 1700, photo: null, stock: 4, stock_minsk: 3, stock_borisov: 1, in_stock: true },
-    { id: 2, category_id: 2, name: "Дикая Малина с Черникой", description: "70mg · 30 мл", price: 2000, photo: null, stock: 1, stock_minsk: 1, stock_borisov: 0, in_stock: true },
-    { id: 3, category_id: 3, name: "Клюквенная Содовая", description: "«Я счастлив по своему поверь» · 70mg · 30 мл", price: 1800, photo: null, stock: 3, stock_minsk: 2, stock_borisov: 1, in_stock: true },
-    { id: 4, category_id: 4, name: "Картридж XROS 0.4 Ом 3 мл CorEX 3.0", description: "Vaporesso XROS, 0.4 Ом, 3 мл, CorEX 3.0", price: 1200, photo: null, stock: 20, stock_minsk: 14, stock_borisov: 6, in_stock: true },
+    { id: 1, category_id: 1, name: "Лимонад груша лимон", description: "лимонад и грушевое ситро · 50mg · 30 мл", price: 1700, photo: null, warehouse: "minsk", stock: 3, stock_minsk: 3, stock_borisov: 0, in_stock: true },
+    { id: 2, category_id: 2, name: "Дикая Малина с Черникой", description: "70mg · 30 мл", price: 2000, photo: null, warehouse: "minsk", stock: 1, stock_minsk: 1, stock_borisov: 0, in_stock: true },
+    { id: 3, category_id: 4, name: "Картридж XROS 0.4 Ом 3 мл CorEX 3.0", description: "Vaporesso XROS, 0.4 Ом, 3 мл, CorEX 3.0", price: 1200, photo: null, warehouse: "minsk", stock: 14, stock_minsk: 14, stock_borisov: 0, in_stock: true },
+    { id: 4, category_id: 3, name: "Клюквенная Содовая", description: "«Я счастлив по своему поверь» · 70mg · 30 мл", price: 1800, photo: null, warehouse: "borisov", stock: 1, stock_minsk: 0, stock_borisov: 1, in_stock: true },
+    { id: 5, category_id: 4, name: "Картридж XROS 0.4 Ом 3 мл CorEX 3.0", description: "Vaporesso XROS, 0.4 Ом, 3 мл, CorEX 3.0", price: 1200, photo: null, warehouse: "borisov", stock: 6, stock_minsk: 0, stock_borisov: 6, in_stock: true },
   ],
   orders: [
     {
@@ -1114,37 +1121,58 @@ async function demoApi(route, opts = {}) {
   }
   if (path === "/admin/category-price") {
     let updated = 0;
-    DEMO_DB.products.forEach((p) => { if (p.category_id === body.category_id) { p.price = body.price; updated++; } });
+    DEMO_DB.products.forEach((p) => {
+      if (p.category_id === body.category_id && (!body.warehouse || p.warehouse === body.warehouse)) {
+        p.price = body.price;
+        updated++;
+      }
+    });
     return { ok: true, updated };
   }
   if (path === "/admin/product") {
-    if (method === "POST") { DEMO_DB.products.push({ id: Date.now(), ...body, photo: body.photo_url || null, in_stock: true }); return { ok: true }; }
-    if (method === "PUT") { const p = DEMO_DB.products.find((x) => x.id === body.id); if (p) Object.assign(p, body, { photo: body.photo_url !== undefined ? body.photo_url : p.photo }); return { ok: true }; }
+    if (method === "POST") {
+      const wh = body.warehouse === "borisov" ? "borisov" : "minsk";
+      const st = body.stock ?? 0;
+      DEMO_DB.products.push({ id: Date.now(), ...body, warehouse: wh, stock: st, stock_minsk: wh === "minsk" ? st : 0, stock_borisov: wh === "borisov" ? st : 0, photo: body.photo_url || null, in_stock: true });
+      return { ok: true };
+    }
+    if (method === "PUT") {
+      const p = DEMO_DB.products.find((x) => x.id === body.id);
+      if (p) {
+        Object.assign(p, body, { photo: body.photo_url !== undefined ? body.photo_url : p.photo });
+        if (body.stock !== undefined) {
+          p.stock_minsk = p.warehouse === "minsk" ? body.stock : 0;
+          p.stock_borisov = p.warehouse === "borisov" ? body.stock : 0;
+        }
+      }
+      return { ok: true };
+    }
     if (method === "DELETE") { DEMO_DB.products = DEMO_DB.products.filter((x) => x.id !== Number(params.get("id"))); return { ok: true }; }
   }
   if (path === "/admin/product-stock-delta") {
     const p = DEMO_DB.products.find((x) => x.id === body.id);
     if (p) {
-      if (body.warehouse === "borisov") p.stock_borisov = Math.max(0, (p.stock_borisov || 0) + body.delta);
-      else p.stock_minsk = Math.max(0, (p.stock_minsk || 0) + body.delta);
-      p.stock = (p.stock_minsk ?? 0) + (p.stock_borisov ?? 0);
+      p.stock = Math.max(0, (p.stock || 0) + body.delta);
+      p.stock_minsk = p.warehouse === "minsk" ? p.stock : 0;
+      p.stock_borisov = p.warehouse === "borisov" ? p.stock : 0;
     }
     return { ok: true, product: p };
   }
   if (path === "/admin/product-transfer") {
-    const p = DEMO_DB.products.find((x) => x.id === body.id);
-    if (p) {
-      const q = Math.max(1, Number(body.qty || 1));
-      if (body.from === "borisov" && (p.stock_borisov || 0) >= q) {
-        p.stock_borisov -= q;
-        p.stock_minsk = (p.stock_minsk || 0) + q;
-      } else if (body.from === "minsk" && (p.stock_minsk || 0) >= q) {
-        p.stock_minsk -= q;
-        p.stock_borisov = (p.stock_borisov || 0) + q;
+    const src = DEMO_DB.products.find((x) => x.id === body.id);
+    let dst = null;
+    if (src && (src.stock || 0) >= 1) {
+      src.stock -= 1;
+      const targetWh = src.warehouse === "borisov" ? "minsk" : "borisov";
+      dst = DEMO_DB.products.find((x) => x.warehouse === targetWh && x.category_id === src.category_id && x.name.toLowerCase() === src.name.toLowerCase());
+      if (dst) {
+        dst.stock = (dst.stock || 0) + 1;
+      } else {
+        dst = { ...src, id: Date.now(), warehouse: targetWh, stock: 1, in_stock: true };
+        DEMO_DB.products.push(dst);
       }
-      p.stock = (p.stock_minsk ?? 0) + (p.stock_borisov ?? 0);
     }
-    return { ok: true, product: p };
+    return { ok: true, product: src, source: src, target: dst };
   }
   if (path === "/admin/product-toggle") {
     const p = DEMO_DB.products.find((x) => x.id === body.id);
@@ -1846,9 +1874,10 @@ async function renderSettingsOrdersTab(box) {
         let addedAny = 0;
         for (const it of ord.items || []) {
           let p = it.product_id ? prodMap.get(Number(it.product_id)) : null;
+          if (p && p.warehouse && p.warehouse !== activeWarehouse) p = null;
           if (!p && it.name) {
             const shortName = String(it.name).split(" · ").pop()?.toLowerCase();
-            p = prods.find((x) => x.name.toLowerCase() === shortName);
+            p = prods.find((x) => (!x.warehouse || x.warehouse === activeWarehouse) && x.name.toLowerCase() === shortName);
           }
           if (p && maxQty(p) > 0) {
             cart[p.id] = Math.min(maxQty(p), (cart[p.id] || 0) + Number(it.qty || 1));
@@ -2622,101 +2651,136 @@ async function exportOrdersCsv() {
   }
 }
 
-// Fixed framing for Borisov counter in both top filter bar AND per-product stock cards!
+// ==========================================================================
+// TRULY SEPARATE TWO-WAREHOUSE ADMIN PRODUCTS MENU (Minsk vs Borisov)
+// ==========================================================================
 function renderAdminProducts(box) {
-  const sumMinsk = adm.products.reduce((s, p) => s + Number(p.stock_minsk ?? 0), 0);
-  const sumBorisov = adm.products.reduce((s, p) => s + Number(p.stock_borisov ?? 0), 0);
-  const sumTotal = sumMinsk + sumBorisov;
+  if (adm.prodWarehouse !== "minsk" && adm.prodWarehouse !== "borisov") {
+    adm.prodWarehouse = "minsk";
+  }
+  const curWh = adm.prodWarehouse;
+  const otherWh = curWh === "borisov" ? "minsk" : "borisov";
+  const curCity = curWh === "borisov" ? "Борисов" : "Минск";
+  const otherCity = otherWh === "borisov" ? "Борисов" : "Минск";
 
-  const filtered = adm.products.filter((p) => {
-    if (adm.prodWarehouse === "minsk" && !(p.stock_minsk === null || Number(p.stock_minsk ?? 0) > 0)) return false;
-    if (adm.prodWarehouse === "borisov" && !(p.stock_borisov === null || Number(p.stock_borisov ?? 0) > 0)) return false;
+  const minskProds = adm.products.filter((p) => (p.warehouse || "minsk") === "minsk");
+  const borisovProds = adm.products.filter((p) => p.warehouse === "borisov");
+  const whProds = curWh === "borisov" ? borisovProds : minskProds;
+
+  const sumMinskUnits = minskProds.reduce((s, p) => s + Number(p.stock ?? p.stock_minsk ?? 0), 0);
+  const sumBorisovUnits = borisovProds.reduce((s, p) => s + Number(p.stock ?? p.stock_borisov ?? 0), 0);
+  const curUnits = curWh === "borisov" ? sumBorisovUnits : sumMinskUnits;
+
+  // Categories present on the active warehouse
+  const whCats = adm.categories
+    .map((c) => ({ ...c, cnt: whProds.filter((p) => p.category_id === c.id).length }))
+    .filter((c) => c.cnt > 0 || adm.prodCatFilter === c.id);
+
+  if (adm.prodCatFilter && !whProds.some((p) => p.category_id === adm.prodCatFilter)) {
+    adm.prodCatFilter = 0;
+  }
+
+  const filtered = whProds.filter((p) => {
     if (adm.prodCatFilter && p.category_id !== adm.prodCatFilter) return false;
     if (adm.prodSearch && !p.name.toLowerCase().includes(adm.prodSearch.toLowerCase())) return false;
     return true;
   });
 
+  // Group filtered products by category for crystal-clear warehouse structure
+  const grouped = adm.categories
+    .map((c) => ({
+      cat: c,
+      items: filtered.filter((p) => p.category_id === c.id),
+    }))
+    .filter((g) => g.items.length > 0);
+
+  const renderProdRow = (p) => {
+    const st = p.stock == null ? "∞" : Number(p.stock ?? 0);
+    const statusBadge = !p.in_stock
+      ? `<span class="status-pill status-cancelled">🔴 Скрыт (${curCity})</span>`
+      : st === "∞" || st > 0
+      ? `<span class="status-pill ${curWh === "borisov" ? "status-confirmed" : "status-done"}">${curWh === "borisov" ? "📍 Борисов" : "🏙 Минск"}: ${st} шт.</span>`
+      : `<span class="status-pill status-new">🟠 0 шт. (${curCity})</span>`;
+
+    return `
+      <div class="adm-prod-card" data-aprod="${p.id}">
+        <div class="adm-prod-top">
+          ${p.photo ? `<img class="adm-thumb" loading="lazy" decoding="async" src="${esc(p.photo)}" alt="">` : `<div class="adm-thumb">🎀</div>`}
+          <div class="adm-prod-info">
+            <div class="name">${esc(p.name)}</div>
+            <div class="adm-prod-sub">
+              <b>${money(p.price)}</b>
+              ${statusBadge}
+            </div>
+          </div>
+          <div class="adm-controls">
+            <button class="icon-btn" data-ptoggle="${p.id}" title="Скрыть / Показать на складе ${curCity}" type="button">${p.in_stock ? "👁" : "🙈"}</button>
+            <button class="icon-btn" data-pedit="${p.id}" title="Редактировать (${curCity})" type="button">✏️</button>
+            <button class="icon-btn" data-pdel="${p.id}" title="Удалить со склада ${curCity}" type="button">🗑</button>
+          </div>
+        </div>
+        <div class="adm-single-bar ${curWh}">
+          <div class="adm-single-left">
+            <span class="adm-single-lbl">Остаток:</span>
+            <div class="adm-single-stepper">
+              <button class="mini-btn" data-sdelta="${p.id}:${curWh}:-1" type="button" ${st === 0 ? "disabled" : ""}>−</button>
+              <b>${st} шт</b>
+              <button class="mini-btn" data-sdelta="${p.id}:${curWh}:1" type="button">+</button>
+            </div>
+          </div>
+          <button class="mini-btn xfer to-${otherWh}" data-xfer="${p.id}" type="button" ${st === 0 ? "disabled" : ""}>⇄ 1 шт в ${otherCity}</button>
+        </div>
+      </div>`;
+  };
+
   box.innerHTML = `
     <div class="panel">
-      <div class="seg" style="margin-bottom:8px">
-        <button data-pwh="all" class="${adm.prodWarehouse === "all" ? "active" : ""}" type="button">Все (${sumTotal})</button>
-        <button data-pwh="minsk" class="${adm.prodWarehouse === "minsk" ? "active" : ""}" type="button">📍 Минск (${sumMinsk})</button>
-        <button data-pwh="borisov" class="${adm.prodWarehouse === "borisov" ? "active" : ""}" type="button">📍 Борисов (${sumBorisov})</button>
+      <div class="adm-wh-switcher">
+        <button data-pwh="minsk" class="adm-wh-tab minsk ${curWh === "minsk" ? "active" : ""}" type="button">
+          <div class="t-city">🏙 Склад Минск</div>
+          <div class="t-sub">${minskProds.length} поз. · ${sumMinskUnits} шт.</div>
+        </button>
+        <button data-pwh="borisov" class="adm-wh-tab borisov ${curWh === "borisov" ? "active" : ""}" type="button">
+          <div class="t-city">📍 Склад Борисов</div>
+          <div class="t-sub">${borisovProds.length} поз. · ${sumBorisovUnits} шт.</div>
+        </button>
       </div>
-      <div style="display:flex;gap:8px;margin-bottom:8px">
-        <button id="admAddProd" class="primary" style="flex:1" type="button">➕ Добавить товар</button>
-        ${adm.prodCatFilter ? `<button id="admBulkPrice" class="secondary" type="button">💰 Цена линейки</button>` : ""}
+
+      <div class="adm-wh-banner ${curWh}">
+        <span>${curWh === "borisov" ? "📍 Вы открыли склад: БОРИСОВ" : "🏙 Вы открыли склад: МИНСК"}</span>
+        <span>${whProds.length} поз. (${curUnits} шт.)</span>
       </div>
+
+      <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px">
+        <button id="admAddProd" class="primary" style="flex:1;min-width:150px" type="button">➕ Добавить в ${curCity}</button>
+        <button id="admCopyFromOther" class="secondary" style="white-space:nowrap" type="button">📥 Из ${otherCity === "Минск" ? "Минска" : "Борисова"}</button>
+        ${adm.prodCatFilter ? `<button id="admBulkPrice" class="secondary" type="button">💰 Цена (${curCity})</button>` : ""}
+      </div>
+
       <div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px">
         <select id="admCatSelect">
-          <option value="0">Все линейки (${adm.products.length})</option>
-          ${adm.categories
-            .map((c) => {
-              const cnt = adm.products.filter((p) => p.category_id === c.id).length;
-              return `<option value="${c.id}" ${adm.prodCatFilter === c.id ? "selected" : ""}>${esc(c.name)} (${cnt})</option>`;
-            })
+          <option value="0">Все линейки · ${curCity} (${whProds.length})</option>
+          ${whCats
+            .map((c) => `<option value="${c.id}" ${adm.prodCatFilter === c.id ? "selected" : ""}>${esc(c.name)} (${c.cnt})</option>`)
             .join("")}
         </select>
-        <input id="admProdSearch" placeholder="Фильтр по вкусу…" value="${esc(adm.prodSearch)}">
+        <input id="admProdSearch" placeholder="Поиск на складе ${curCity}…" value="${esc(adm.prodSearch)}">
       </div>
     </div>
 
     <div class="panel" id="admProdListPanel">
       ${
-        !filtered.length
-          ? `<div style="text-align:center;color:var(--ink-soft);padding:18px">Товаров на выбранном складе нет.</div>`
-          : filtered
-              .map((p) => {
-                const m = p.stock_minsk == null ? "∞" : Number(p.stock_minsk ?? 0);
-                const b = p.stock_borisov == null ? "∞" : Number(p.stock_borisov ?? 0);
-                const tot = p.stock == null ? "∞" : Number(p.stock ?? 0);
-                const statusBadge = !p.in_stock
-                  ? `<span class="status-pill status-cancelled">🔴 Скрыт</span>`
-                  : tot === "∞" || tot > 0
-                  ? `<span class="status-pill status-done">Всего: ${tot} шт.</span>`
-                  : `<span class="status-pill status-new">🟠 0 шт.</span>`;
+        !grouped.length
+          ? `<div style="text-align:center;color:var(--ink-soft);padding:18px">На складе <b>${curCity}</b> по этому фильтру товаров нет.</div>`
+          : grouped
+              .map(({ cat, items }) => {
+                const catUnits = items.reduce((s, x) => s + Number(x.stock ?? 0), 0);
                 return `
-                <div class="adm-prod-card" data-aprod="${p.id}">
-                  <div class="adm-prod-top">
-                    ${p.photo ? `<img class="adm-thumb" loading="lazy" decoding="async" src="${esc(p.photo)}" alt="">` : `<div class="adm-thumb">🎀</div>`}
-                    <div class="adm-prod-info">
-                      <div class="name">${esc(p.name)}</div>
-                      <div class="adm-prod-sub">
-                        <span>${esc(catName(p.category_id, adm.categories))}</span>
-                        <b>· ${money(p.price)}</b>
-                        ${statusBadge}
-                      </div>
-                    </div>
-                    <div class="adm-controls">
-                      <button class="icon-btn" data-ptoggle="${p.id}" title="Скрыть / Показать" type="button">${p.in_stock ? "👁" : "🙈"}</button>
-                      <button class="icon-btn" data-pedit="${p.id}" title="Редактировать" type="button">✏️</button>
-                    </div>
+                  <div class="adm-cat-hdr ${curWh}">
+                    <span>🗂 ${esc(cat.name)}</span>
+                    <span>${items.length} поз. · ${catUnits} шт.</span>
                   </div>
-                  <div class="adm-wh-strip">
-                    <div class="adm-wh-box">
-                      <div class="adm-wh-head">
-                        <span class="adm-wh-title">📍 Минск</span>
-                        <button class="mini-btn xfer" data-xfer="${p.id}:minsk" title="Перекинуть 1 шт. в Борисов" type="button" ${m === 0 ? "disabled" : ""}>→Б</button>
-                      </div>
-                      <div class="adm-wh-btns">
-                        <button class="mini-btn" data-sdelta="${p.id}:minsk:-1" type="button">−</button>
-                        <b>${m}</b>
-                        <button class="mini-btn" data-sdelta="${p.id}:minsk:1" type="button">+</button>
-                      </div>
-                    </div>
-                    <div class="adm-wh-box">
-                      <div class="adm-wh-head">
-                        <span class="adm-wh-title">📍 Борисов</span>
-                        <button class="mini-btn xfer" data-xfer="${p.id}:borisov" title="Перекинуть 1 шт. в Минск" type="button" ${b === 0 ? "disabled" : ""}>←М</button>
-                      </div>
-                      <div class="adm-wh-btns">
-                        <button class="mini-btn" data-sdelta="${p.id}:borisov:-1" type="button">−</button>
-                        <b>${b}</b>
-                        <button class="mini-btn" data-sdelta="${p.id}:borisov:1" type="button">+</button>
-                      </div>
-                    </div>
-                  </div>
-                </div>`;
+                  ${items.map(renderProdRow).join("")}`;
               })
               .join("")
       }
@@ -2725,7 +2789,7 @@ function renderAdminProducts(box) {
   box.querySelectorAll("[data-pwh]").forEach((b) => {
     b.onclick = () => {
       adm.prodWarehouse = b.dataset.pwh;
-      haptic();
+      haptic("medium");
       renderAdminProducts(box);
     };
   });
@@ -2752,16 +2816,78 @@ function renderAdminProducts(box) {
     openProductEditorModal(null, box);
   };
 
+  // Copy existing product from the other warehouse in 1 tap (keeps photo, category & price!)
+  $("#admCopyFromOther").onclick = () => {
+    const otherList = curWh === "borisov" ? minskProds : borisovProds;
+    const existingKeys = new Set(whProds.map((p) => `${p.category_id}::${p.name.trim().toLowerCase()}`));
+    const missing = otherList.filter((p) => !existingKeys.has(`${p.category_id}::${p.name.trim().toLowerCase()}`));
+
+    if (!missing.length) {
+      return showToast(`Все вкусы из склада ${otherCity} уже есть на складе ${curCity}`);
+    }
+
+    openModal(
+      `Добавить на склад ${curCity} из склада ${otherCity}`,
+      `
+      <p style="margin:0 0 8px;font-size:12.5px;color:var(--ink-soft)">Нажмите на вкус, чтобы добавить его в каталог склада <b>${curCity}</b> (с готовым фото и ценой):</p>
+      <div style="display:flex;flex-direction:column;gap:6px;max-height:62vh;overflow-y:auto">
+        ${missing
+          .map(
+            (p) => `
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 9px;border:1px solid var(--card-border);border-radius:12px">
+            <div style="min-width:0;flex:1">
+              <div style="font-size:10.5px;color:var(--ink-soft);font-weight:800">${esc(catName(p.category_id, adm.categories))}</div>
+              <div style="font-size:13px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(p.name)}</div>
+            </div>
+            <button class="secondary" style="padding:6px 10px;font-size:12px;white-space:nowrap" data-clone-id="${p.id}" type="button">➕ +1 шт</button>
+          </div>`,
+          )
+          .join("")}
+      </div>`,
+      (m) => {
+        m.querySelectorAll("[data-clone-id]").forEach((btn) => {
+          btn.onclick = async () => {
+            const src = otherList.find((x) => x.id === Number(btn.dataset.cloneId));
+            if (!src) return;
+            btn.disabled = true;
+            try {
+              await api("/admin/product", {
+                method: "POST",
+                body: JSON.stringify({
+                  warehouse: curWh,
+                  category_id: src.category_id,
+                  name: src.name,
+                  price: src.price,
+                  stock: 1,
+                  description: src.description || "",
+                  photo_url: src.photo || src.photo_url || null,
+                }),
+              });
+              const boot = await api("/admin/bootstrap");
+              adm.products = boot.products;
+              btn.textContent = "✓ Добавлен";
+              showToast(`«${src.name}» добавлен на склад ${curCity}`);
+              renderAdminProducts(box);
+            } catch (e) {
+              btn.disabled = false;
+              showToast(e.message);
+            }
+          };
+        });
+      },
+    );
+  };
+
   const bulkBtn = $("#admBulkPrice");
   if (bulkBtn) {
     bulkBtn.onclick = () => {
       const cat = adm.categories.find((c) => c.id === adm.prodCatFilter);
       openModal(
-        `Цена линейки: ${cat?.name || ""}`,
+        `Цена линейки (${curCity}): ${cat?.name || ""}`,
         `
-        <label>Новая розничная цена (${esc(cfg.currency)}) для всех товаров этой линейки</label>
+        <label>Новая розничная цена (${esc(cfg.currency)}) на складе <b>${curCity}</b></label>
         <input id="bulkPriceInp" type="number" step="0.01" placeholder="20">
-        <button id="bulkPriceSave" class="primary" style="margin-top:12px" type="button">Установить цену</button>
+        <button id="bulkPriceSave" class="primary" style="margin-top:12px" type="button">Установить цену (${curCity})</button>
         `,
         (m) => {
           m.querySelector("#bulkPriceSave").onclick = async () => {
@@ -2769,12 +2895,12 @@ function renderAdminProducts(box) {
             if (!(val > 0)) return showToast("Введите корректную цену");
             const res = await api("/admin/category-price", {
               method: "POST",
-              body: JSON.stringify({ category_id: adm.prodCatFilter, price: val }),
+              body: JSON.stringify({ category_id: adm.prodCatFilter, price: val, warehouse: curWh }),
             });
             const boot = await api("/admin/bootstrap");
             adm.products = boot.products;
             closeModal();
-            showToast(`Обновлено товаров: ${res.updated}`);
+            showToast(`Обновлено на складе ${curCity}: ${res.updated}`);
             renderAdminProducts(box);
           };
         },
@@ -2800,19 +2926,27 @@ function renderAdminProducts(box) {
 
   box.querySelectorAll("[data-xfer]").forEach((b) => {
     b.onclick = async () => {
-      const [idStr, from] = b.dataset.xfer.split(":");
-      const id = Number(idStr);
+      const id = Number(b.dataset.xfer);
+      b.disabled = true;
       try {
         const res = await api("/admin/product-transfer", {
           method: "POST",
-          body: JSON.stringify({ id, from, qty: 1 }),
+          body: JSON.stringify({ id, qty: 1 }),
         });
-        const idx = adm.products.findIndex((x) => x.id === id);
-        if (idx >= 0 && res.product) adm.products[idx] = res.product;
+        if (res.source) {
+          const idx = adm.products.findIndex((x) => x.id === res.source.id);
+          if (idx >= 0) adm.products[idx] = res.source;
+        }
+        if (res.target) {
+          const tidx = adm.products.findIndex((x) => x.id === res.target.id);
+          if (tidx >= 0) adm.products[tidx] = res.target;
+          else adm.products.push(res.target);
+        }
         haptic("medium");
-        showToast(from === "minsk" ? "1 шт. перенесена: Минск → Борисов" : "1 шт. перенесена: Борисов → Минск");
+        showToast(`1 шт. перенесена: ${curCity} → ${otherCity}`);
         renderAdminProducts(box);
       } catch (e) {
+        b.disabled = false;
         showToast(e.message);
       }
     };
@@ -2824,7 +2958,7 @@ function renderAdminProducts(box) {
       const res = await api("/admin/product-toggle", { method: "POST", body: JSON.stringify({ id }) });
       const idx = adm.products.findIndex((x) => x.id === id);
       if (idx >= 0 && res.product) adm.products[idx] = res.product;
-      showToast(res.product?.in_stock ? "Товар показан на витрине" : "Товар скрыт с витрины");
+      showToast(res.product?.in_stock ? `Показан на витрине (${curCity})` : `Скрыт с витрины (${curCity})`);
       renderAdminProducts(box);
     };
   });
@@ -2835,31 +2969,48 @@ function renderAdminProducts(box) {
       if (prod) openProductEditorModal(prod, box);
     };
   });
+
+  box.querySelectorAll("[data-pdel]").forEach((b) => {
+    b.onclick = async () => {
+      const prod = adm.products.find((x) => x.id === Number(b.dataset.pdel));
+      if (!prod) return;
+      if (!confirm(`Удалить «${prod.name}» со склада ${curCity}? (Второй склад затронут не будет)`)) return;
+      await api(`/admin/product?id=${prod.id}`, { method: "DELETE" });
+      adm.products = adm.products.filter((x) => x.id !== prod.id);
+      showToast(`Удалено со склада ${curCity}`);
+      renderAdminProducts(box);
+    };
+  });
 }
 
 function openProductEditorModal(prod, parentBox) {
   const isEdit = Boolean(prod);
+  const targetWh = prod?.warehouse || adm.prodWarehouse || "minsk";
+  const cityLabel = targetWh === "borisov" ? "Борисов" : "Минск";
   const defCat = prod?.category_id || adm.prodCatFilter || adm.categories[0]?.id;
+  const curSt = prod ? (prod.stock == null ? "" : prod.stock) : "1";
 
   openModal(
-    isEdit ? "Редактировать товар" : "Новый товар",
+    isEdit ? `Редактировать · Склад ${cityLabel}` : `Новый товар · Склад ${cityLabel}`,
     `
+    <div class="adm-wh-banner ${targetWh}" style="margin-bottom:10px">
+      <span>${targetWh === "borisov" ? "📍 Склад Борисов" : "🏙 Склад Минск"}</span>
+      <span>Изменения только для этого склада</span>
+    </div>
     <label>Линейка (категория)</label>
     <select id="peCat">
       ${adm.categories.map((c) => `<option value="${c.id}" ${c.id === defCat ? "selected" : ""}>${esc(c.name)}</option>`).join("")}
     </select>
     <label>Название / Вкус</label>
     <input id="peName" value="${esc(prod?.name || "")}" placeholder="Например: Дикая Малина с Черникой">
-    <label>Цена (${esc(cfg.currency)})</label>
-    <input id="pePrice" type="number" step="0.01" value="${prod ? (prod.price / 100).toFixed(2).replace(/\.00$/, "") : ""}" placeholder="20">
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
       <div>
-        <label>📍 Остаток Минск (шт.)</label>
-        <input id="peStockMinsk" type="number" min="0" value="${prod ? (prod.stock_minsk ?? 0) : ""}" placeholder="5">
+        <label>Цена (${esc(cfg.currency)})</label>
+        <input id="pePrice" type="number" step="0.01" value="${prod ? (prod.price / 100).toFixed(2).replace(/\.00$/, "") : ""}" placeholder="20">
       </div>
       <div>
-        <label>📍 Остаток Борисов (шт.)</label>
-        <input id="peStockBorisov" type="number" min="0" value="${prod ? (prod.stock_borisov ?? 0) : ""}" placeholder="2">
+        <label>Остаток · ${cityLabel} (шт.)</label>
+        <input id="peStock" type="number" min="0" value="${esc(curSt)}" placeholder="5">
       </div>
     </div>
     <label>Описание (необязательно)</label>
@@ -2869,7 +3020,7 @@ function openProductEditorModal(prod, parentBox) {
     <input id="pePhotoFile" type="file" accept="image/*" style="margin-top:6px">
     <div id="peStatus" style="font-size:12.5px;color:var(--accent);margin-top:4px"></div>
     <div style="display:flex;gap:8px;margin-top:14px">
-      <button id="peSave" class="primary" style="flex:2" type="button">💾 Сохранить</button>
+      <button id="peSave" class="primary" style="flex:2" type="button">💾 Сохранить (${cityLabel})</button>
       ${isEdit ? `<button id="peDelete" class="danger-btn" style="flex:1" type="button">🗑 Удалить</button>` : ""}
     </div>
     `,
@@ -2895,17 +3046,16 @@ function openProductEditorModal(prod, parentBox) {
       m.querySelector("#peSave").onclick = async () => {
         const name = m.querySelector("#peName").value.trim();
         const priceNum = Number(m.querySelector("#pePrice").value.replace(",", "."));
-        const mRaw = m.querySelector("#peStockMinsk").value.trim();
-        const bRaw = m.querySelector("#peStockBorisov").value.trim();
+        const stRaw = m.querySelector("#peStock").value.trim();
         if (!name || !(priceNum > 0)) return showToast("Укажите название и цену");
 
         const payload = {
           id: prod?.id,
+          warehouse: targetWh,
           category_id: Number(m.querySelector("#peCat").value),
           name,
           price: Math.round(priceNum * 100),
-          stock_minsk: mRaw === "" && bRaw === "" ? null : Math.max(0, Math.floor(Number(mRaw || 0))),
-          stock_borisov: mRaw === "" && bRaw === "" ? null : Math.max(0, Math.floor(Number(bRaw || 0))),
+          stock: stRaw === "" ? null : Math.max(0, Math.floor(Number(stRaw || 0))),
           description: m.querySelector("#peDesc").value.trim(),
           photo_url: urlInp.value.trim() || null,
         };
@@ -2914,18 +3064,18 @@ function openProductEditorModal(prod, parentBox) {
         const boot = await api("/admin/bootstrap");
         adm.products = boot.products;
         closeModal();
-        showToast(isEdit ? "Товар сохранён ✨" : "Товар добавлен ✨");
+        showToast(isEdit ? `Сохранено на складе ${cityLabel} ✨` : `Добавлено на склад ${cityLabel} ✨`);
         renderAdminProducts(parentBox);
       };
 
       const delBtn = m.querySelector("#peDelete");
       if (delBtn) {
         delBtn.onclick = async () => {
-          if (!confirm(`Удалить «${prod.name}» безвозвратно?`)) return;
+          if (!confirm(`Удалить «${prod.name}» со склада ${cityLabel}?`)) return;
           await api(`/admin/product?id=${prod.id}`, { method: "DELETE" });
           adm.products = adm.products.filter((x) => x.id !== prod.id);
           closeModal();
-          showToast("Товар удалён");
+          showToast(`Удалено со склада ${cityLabel}`);
           renderAdminProducts(parentBox);
         };
       }
@@ -2947,13 +3097,14 @@ function renderAdminCategories(box) {
           ? `<div style="color:var(--ink-soft);text-align:center;padding:12px">Категорий пока нет</div>`
           : adm.categories
               .map((c) => {
-                const count = adm.products.filter((p) => p.category_id === c.id).length;
+                const mCnt = adm.products.filter((p) => p.category_id === c.id && (p.warehouse || "minsk") === "minsk").length;
+                const bCnt = adm.products.filter((p) => p.category_id === c.id && p.warehouse === "borisov").length;
                 const tag = isConsumableCategoryName(c.name) ? "🔌 Расходники" : "💧 Жидкость";
                 return `
                 <div class="row">
                   <div>
                     <div class="name" style="font-weight:800">${esc(c.name)}</div>
-                    <div class="desc">${count} поз. · ${tag}</div>
+                    <div class="desc">🏙 Минск: ${mCnt} поз. · 📍 Борисов: ${bCnt} поз. · ${tag}</div>
                   </div>
                   <div style="display:flex;gap:6px">
                     <button class="icon-btn" data-cedit="${c.id}" type="button">✏️</button>
@@ -2966,16 +3117,16 @@ function renderAdminCategories(box) {
     </div>
 
     <div class="panel">
-      <h3>📄 Импорт каталога из CSV</h3>
+      <h3>📄 Импорт каталога из CSV (отдельно на выбранный склад)</h3>
       <input id="csvFileInp" type="file" accept=".csv,text/csv">
-      <label>На какой склад записать импорт</label>
+      <label>На какой склад загрузить товары</label>
       <select id="csvWhSelect">
-        <option value="minsk">📍 Склад Минск</option>
+        <option value="minsk">🏙 Склад Минск</option>
         <option value="borisov">📍 Склад Борисов</option>
       </select>
       <label style="display:flex;align-items:center;gap:8px;margin-top:10px;color:var(--ink)">
         <input id="csvReplaceAll" type="checkbox" style="width:18px;height:18px">
-        Очистить текущие категории и товары перед импортом
+        Очистить текущие товары только на выбранном складе перед импортом
       </label>
       <button id="csvImportBtn" class="secondary" style="width:100%;margin-top:10px" type="button">📥 Загрузить товары из CSV</button>
     </div>`;

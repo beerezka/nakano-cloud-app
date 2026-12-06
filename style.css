@@ -757,32 +757,66 @@ input:focus, textarea:focus, select:focus { border-color: var(--accent); }
   display: inline-flex; align-items: center; justify-content: center; padding: 0;
 }
 
-/* 2-Row Per-Warehouse Admin Box -> Zero Overflow on Minsk & Borisov! */
-.adm-wh-strip {
-  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; margin-top: 8px;
+/* Single-Warehouse Dedicated Admin Controls (Separate Minsk & Borisov Menus) */
+.adm-wh-switcher {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-bottom: 10px;
 }
-.adm-wh-box {
-  display: flex; flex-direction: column; gap: 5px; min-width: 0;
-  padding: 6px 8px; border-radius: 12px; background: var(--surface-soft); border: 1px solid var(--card-border);
+.adm-wh-tab {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 3px;
+  padding: 10px 11px; border-radius: 14px; border: 2px solid var(--card-border);
+  background: var(--surface-soft); color: var(--ink); text-align: left; min-width: 0;
+  transition: transform .12s ease, border-color .15s;
 }
-.adm-wh-head {
-  display: flex; align-items: center; justify-content: space-between; gap: 4px; min-width: 0;
+.adm-wh-tab:active { transform: scale(.97); }
+.adm-wh-tab .t-city { font-size: 14px; font-weight: 900; display: flex; align-items: center; gap: 5px; }
+.adm-wh-tab .t-sub { font-size: 11px; font-weight: 800; color: var(--ink-soft); }
+.adm-wh-tab.active.minsk {
+  background: linear-gradient(155deg, #fff 0%, #ffe6f2 100%);
+  border-color: #ff2e7e; box-shadow: 0 4px 12px rgba(255, 46, 126, .2);
 }
-.adm-wh-title { font-size: 11.5px; font-weight: 800; color: var(--ink-soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.adm-wh-btns {
-  display: flex; align-items: center; justify-content: space-between; gap: 4px; width: 100%;
+.adm-wh-tab.active.minsk .t-city { color: #d61f69; }
+.adm-wh-tab.active.borisov {
+  background: linear-gradient(155deg, #fff 0%, #e1efff 100%);
+  border-color: #1d65d8; box-shadow: 0 4px 12px rgba(29, 101, 216, .2);
 }
-.adm-wh-btns b { min-width: 24px; text-align: center; font-size: 13.5px; font-weight: 900; color: var(--ink); }
+.adm-wh-tab.active.borisov .t-city { color: #1554ba; }
+
+.adm-wh-banner {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+  padding: 8px 11px; border-radius: 12px; margin-bottom: 8px; font-size: 12.5px; font-weight: 800;
+}
+.adm-wh-banner.minsk { background: #fff0f6; color: #b81b5c; border: 1px solid rgba(214, 41, 112, .22); }
+.adm-wh-banner.borisov { background: #ebf4ff; color: #1450b5; border: 1px solid rgba(29, 101, 216, .24); }
+
+.adm-cat-hdr {
+  margin: 10px 0 4px; padding: 6px 10px; border-radius: 10px;
+  background: var(--accent-soft); color: var(--ink);
+  font-size: 12.5px; font-weight: 900; display: flex; justify-content: space-between; align-items: center;
+}
+.adm-cat-hdr.borisov { background: #e8f2ff; color: #133e87; }
+
+.adm-single-bar {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  margin-top: 7px; padding: 6px 9px; border-radius: 11px;
+  background: var(--surface-soft); border: 1px solid var(--card-border);
+}
+.adm-single-bar.borisov { background: #f4f9ff; border-color: #d4e6ff; }
+.adm-single-left { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.adm-single-lbl { font-size: 11.5px; font-weight: 800; color: var(--ink-soft); white-space: nowrap; }
+.adm-single-stepper { display: flex; align-items: center; gap: 5px; }
+.adm-single-stepper b { min-width: 34px; text-align: center; font-size: 13.5px; font-weight: 900; color: var(--ink); }
 .mini-btn {
-  width: 28px; height: 26px; border-radius: 8px; border: 1px solid var(--card-border);
-  background: #fff; color: var(--ink); font-size: 14px; font-weight: 900;
+  width: 28px; height: 27px; border-radius: 8px; border: 1px solid var(--card-border);
+  background: #fff; color: var(--ink); font-size: 15px; font-weight: 900;
   display: inline-flex; align-items: center; justify-content: center; padding: 0; flex: none;
 }
 .mini-btn:disabled { opacity: 0.36; }
 .mini-btn.xfer {
-  width: auto; height: 22px; padding: 0 7px; font-size: 10.5px; border-radius: 999px;
-  background: var(--accent-soft); color: var(--accent); border-color: transparent;
+  width: auto; height: 26px; padding: 0 9px; font-size: 11px; border-radius: 999px;
+  background: var(--accent-soft); color: var(--accent); border-color: transparent; white-space: nowrap;
 }
+.mini-btn.xfer.to-minsk { background: #ffe8f2; color: #c81e64; }
+.mini-btn.xfer.to-borisov { background: #e5f0ff; color: #1958c2; }
 
 .stats-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 10px; }
 .stat-box { background: var(--accent-soft); border-radius: 15px; padding: 10px 12px; }
