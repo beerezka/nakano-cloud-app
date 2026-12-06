@@ -3,21 +3,28 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-  <title>Vape Shop</title>
+  <title>Nakano Cloud</title>
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;700;800&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;700;800;900&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="./style.css">
 </head>
-<body>
-  <div class="sky" aria-hidden="true"></div>
+<body data-bride="nino">
+  <div class="sky" aria-hidden="true">
+    <div class="aura aura-1"></div>
+    <div class="aura aura-2"></div>
+    <div class="aura aura-3"></div>
+  </div>
   <div id="petals" class="petals" aria-hidden="true"></div>
+  <div id="fxLayer" class="fx-layer" aria-hidden="true"></div>
 
   <header id="appHeader">
     <div class="hero">
+      <div class="hero-shine" aria-hidden="true"></div>
       <div class="top-actions">
         <button id="langBtn" class="pill-btn" type="button" title="Язык / Language">RU</button>
+        <div class="jp-crest" aria-hidden="true">✦ 五等分の花嫁 ✦</div>
         <div class="top-right">
           <button id="myOrdersBtn" class="pill-btn hidden" type="button">📦 Заказы</button>
           <button id="adminBtn" class="pill-btn admin-pill hidden" type="button">
@@ -25,9 +32,27 @@
           </button>
         </div>
       </div>
-      <div class="ribbons" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
-      <h1 id="shopName">Vape Shop</h1>
-      <div id="shopTagline" class="tagline">✿ пять оттенков вкуса ✿</div>
+
+      <div id="brideBar" class="bride-bar" aria-label="Выбор темы одной из пяти невест">
+        <button type="button" class="bride-chip" data-bride="ichika" title="Ичика Накано">
+          <span class="b-num">I</span><span class="b-ico">🌸</span><span class="b-name">Ичика</span>
+        </button>
+        <button type="button" class="bride-chip active" data-bride="nino" title="Нино Накано">
+          <span class="b-num">II</span><span class="b-ico">🦋</span><span class="b-name">Нино</span>
+        </button>
+        <button type="button" class="bride-chip" data-bride="miku" title="Мику Накано">
+          <span class="b-num">III</span><span class="b-ico">🎧</span><span class="b-name">Мику</span>
+        </button>
+        <button type="button" class="bride-chip" data-bride="yotsuba" title="Ёцуба Накано">
+          <span class="b-num">IV</span><span class="b-ico">🍀</span><span class="b-name">Ёцуба</span>
+        </button>
+        <button type="button" class="bride-chip" data-bride="itsuki" title="Ицуки Накано">
+          <span class="b-num">V</span><span class="b-ico">⭐</span><span class="b-name">Ицуки</span>
+        </button>
+      </div>
+
+      <h1 id="shopName">Nakano Cloud</h1>
+      <div id="shopTagline" class="tagline">🎀 пять невест — пять стихий вкуса 🎀</div>
     </div>
 
     <div id="catalogControls" class="catalog-controls hidden">

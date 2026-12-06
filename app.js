@@ -187,19 +187,84 @@ let adm = {
   stats: null,
 };
 
-// ---------------- Sakura Petals ----------------
-(function spawnPetals() {
+// ---------------- "Пять невест" (Gotoubun no Hanayome) Visual FX ----------------
+const BRIDES = {
+  ichika: { num: "①", icon: "🌸", toast: "🌸 Ичика Накано · Нежное весеннее очарование", sparks: ["🌸", "✦", "💖", "✨"] },
+  nino:   { num: "②", icon: "🦋", toast: "🦋 Нино Накано · Дерзкий ягодный характер", sparks: ["🦋", "🎀", "✦", "💗"] },
+  miku:   { num: "③", icon: "🎧", toast: "🎧 Мику Накано · Глубокая ледяная прохлада", sparks: ["🎧", "❄️", "✦", "💙"] },
+  yotsuba:{ num: "④", icon: "🍀", toast: "🍀 Ёцуба Накано · Взрывная фруктовая энергия", sparks: ["🍀", "🎀", "✦", "💚"] },
+  itsuki: { num: "⑤", icon: "⭐", toast: "⭐ Ицуки Накано · Сладкое звёздное удовольствие", sparks: ["⭐", "🍓", "✦", "🧡"] },
+};
+const SISTER_ICONS = ["🌸", "🦋", "🎧", "🍀", "⭐"];
+let activeBride = localStorage.getItem("nakano_bride") || "nino";
+
+function applyBrideTheme(brideKey, withToast = false, burstEl = null) {
+  if (!BRIDES[brideKey]) brideKey = "nino";
+  activeBride = brideKey;
+  document.body.setAttribute("data-bride", brideKey);
+  localStorage.setItem("nakano_bride", brideKey);
+  document.querySelectorAll(".bride-chip").forEach((b) => {
+    b.classList.toggle("active", b.dataset.bride === brideKey);
+  });
+  if (burstEl) {
+    const rect = burstEl.getBoundingClientRect();
+    spawnSparkleBurst(rect.left + rect.width / 2, rect.top + rect.height / 2, BRIDES[brideKey].sparks);
+  }
+  if (withToast) {
+    haptic("medium");
+    showToast(BRIDES[brideKey].toast);
+  }
+}
+
+function spawnSparkleBurst(x, y, customSymbols = null) {
+  const layer = $("#fxLayer");
+  if (!layer || !x || !y) return;
+  const symbols = customSymbols || BRIDES[activeBride]?.sparks || ["✦", "🌸", "🎀"];
+  const count = 8;
+  for (let i = 0; i < count; i++) {
+    const el = document.createElement("span");
+    el.className = "spark-p";
+    el.textContent = symbols[i % symbols.length];
+    const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.45;
+    const dist = 34 + Math.random() * 44;
+    el.style.left = `${x}px`;
+    el.style.top = `${y}px`;
+    el.style.setProperty("--dx", `${Math.round(Math.cos(angle) * dist)}px`);
+    el.style.setProperty("--dy", `${Math.round(Math.sin(angle) * dist - 14)}px`);
+    el.style.setProperty("--rot", `${Math.round((Math.random() - 0.5) * 180)}deg`);
+    layer.appendChild(el);
+    setTimeout(() => el.remove(), 760);
+  }
+}
+
+(function initAnimeSky() {
   const box = $("#petals");
   if (!box) return;
-  for (let i = 0; i < 14; i++) {
+  // 18 3D-tumbling sakura petals
+  for (let i = 0; i < 18; i++) {
     const p = document.createElement("i");
-    p.className = "petal";
+    p.className = i % 3 === 0 ? "petal alt" : "petal";
     p.style.left = Math.random() * 100 + "vw";
-    p.style.animationDuration = 9 + Math.random() * 10 + "s";
-    p.style.animationDelay = -Math.random() * 15 + "s";
-    p.style.transform = `scale(${0.6 + Math.random() * 0.8})`;
+    p.style.animationDuration = 8 + Math.random() * 11 + "s";
+    p.style.animationDelay = -Math.random() * 16 + "s";
+    p.style.transform = `scale(${0.55 + Math.random() * 0.85})`;
     box.appendChild(p);
   }
+  // 10 rising Quintuplet motifs (ribbons, stars, butterflies, clovers)
+  const motifs = ["🎀", "✦", "🦋", "🍀", "⭐", "🌸"];
+  for (let i = 0; i < 10; i++) {
+    const m = document.createElement("span");
+    m.className = "anime-mote";
+    m.textContent = motifs[i % motifs.length];
+    m.style.left = 4 + Math.random() * 92 + "vw";
+    m.style.animationDuration = 12 + Math.random() * 12 + "s";
+    m.style.animationDelay = -Math.random() * 20 + "s";
+    box.appendChild(m);
+  }
+  applyBrideTheme(activeBride, false);
+  document.querySelectorAll(".bride-chip").forEach((btn) => {
+    btn.onclick = () => applyBrideTheme(btn.dataset.bride, true, btn);
+  });
 })();
 
 // ---------------- Helpers ----------------
@@ -572,27 +637,31 @@ function renderChips() {
   });
 }
 
-function cardHtml(p) {
+const sisterIconOf = (catId) => SISTER_ICONS[Math.max(0, cats.findIndex((c) => c.id === catId)) % SISTER_ICONS.length];
+
+function cardHtml(p, idx = 0) {
   const tone = toneOf(p.category_id);
+  const sIcon = sisterIconOf(p.category_id);
   const badge =
     p.stock == null
       ? ""
       : p.stock === 1
-      ? `<span class="badge low">${T("last")}</span>`
+      ? `<span class="badge low">🔥 ${T("last")}</span>`
       : p.stock <= 3
       ? `<span class="badge low">${T("left", { n: p.stock })}</span>`
       : `<span class="badge">${T("left", { n: p.stock })}</span>`;
   const q = cart[p.id] || 0;
   const isFav = favs.has(Number(p.id));
+  const delay = Math.min(idx, 10) * 28;
   return `
-    <div class="card" style="--tone:${tone}">
+    <div class="card" style="--tone:${tone};--d:${delay}ms">
       <div class="card-media" data-detail="${p.id}">
         ${badge}
         <button class="fav-btn ${isFav ? "active" : ""}" data-fav="${p.id}" type="button" aria-label="Избранное">${isFav ? "♥" : "♡"}</button>
-        ${p.photo ? `<img loading="lazy" src="${esc(p.photo)}" alt="">` : `<div class="ph">🎀</div>`}
+        ${p.photo ? `<img loading="lazy" src="${esc(p.photo)}" alt="" onerror="this.outerHTML='<div class=\\'ph\\'>${sIcon}</div>'">` : `<div class="ph">${sIcon}</div>`}
       </div>
       <div class="b">
-        <div class="line">${esc(catName(p.category_id))}</div>
+        <div class="line">${sIcon} ${esc(catName(p.category_id))}</div>
         <div class="name" data-detail="${p.id}">${esc(p.name)}</div>
         <div class="desc">${esc(p.description || "")}</div>
         <div class="price">${money(p.price)}</div>
@@ -683,17 +752,21 @@ function renderCatalogGrid() {
   view.innerHTML = groups
     .map(
       ({ c, list }) => `
-      <div class="section" style="color:${toneOf(c.id)}">
-        <span style="color:var(--ink)">${esc(c.name)}</span>
-        <small>· ${money(list[0].price)} · ${T("flavours", { n: list.length })}</small>
+      <div class="section" style="--tone:${toneOf(c.id)}">
+        <div class="section-title">
+          <span class="sister-crest">${sisterIconOf(c.id)}</span>
+          <span>${esc(c.name)}</span>
+        </div>
+        <small>${money(list[0].price)} · ${T("flavours", { n: list.length })}</small>
       </div>
-      <div class="grid">${list.map(cardHtml).join("")}</div>`,
+      <div class="grid">${list.map((p, idx) => cardHtml(p, idx)).join("")}</div>`,
     )
     .join("");
 
   view.querySelectorAll("[data-p]").forEach((b) => {
     b.onclick = (e) => {
       e.stopPropagation();
+      spawnSparkleBurst(e.clientX, e.clientY);
       setQty(b.dataset.p, 1);
       renderCatalogKeepScroll();
     };
@@ -708,6 +781,7 @@ function renderCatalogGrid() {
   view.querySelectorAll("[data-fav]").forEach((b) => {
     b.onclick = (e) => {
       e.stopPropagation();
+      spawnSparkleBurst(e.clientX, e.clientY, ["♥", "🌸", "✦"]);
       toggleFav(b.dataset.fav);
       if (activeCat === -1 && !favs.size) activeCat = 0;
       renderChips();
