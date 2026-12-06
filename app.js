@@ -1,7 +1,9 @@
 /* ==========================================================================
    Nakano Cloud — Telegram Mini App (Storefront + Settings + Built-in Admin)
-   Optimized for 60 FPS on older phones: surgical DOM updates, event delegation,
-   debounced search, zero blur filters, and 5 distinct Quintuplet FX engines.
+   v5: Warehouse Onboarding & Settings Cards, 3 Main Category Tabs
+   (Всё / Жидкость / Расходники), 2x Smaller 3-Column Cards, 5-Brides Audio
+   SFX + "Спасибо за заказик!" Voice (Muted by Default), USDT (TON) Checkout,
+   and Dedicated Notification Bot Admin Config.
    ========================================================================== */
 
 const tg = window.Telegram?.WebApp;
@@ -13,18 +15,27 @@ if (tg) {
 const URL_PARAMS = new URLSearchParams(window.location.search);
 const IS_DEMO = URL_PARAMS.get("demo") === "1";
 const START_IN_ADMIN = URL_PARAMS.get("admin") === "1";
+const URL_WH = URL_PARAMS.get("wh"); // Passed by Telegram bot after warehouse selection
 
-// ---------------- 5 Nakano Sisters: Distinct Themes & Special FX ----------------
+// ---------------- 5 Nakano Sisters: Themes, Special FX & Voice Lines ----------------
+const BRIDE_VOICE_URLS = {
+  ichika: "https://gokdjbydgprhsaagjhtp.supabase.co/storage/v1/object/public/product-photos/prod_1796584512991_71mqf3.jpg",
+  nino: "https://gokdjbydgprhsaagjhtp.supabase.co/storage/v1/object/public/product-photos/prod_1796584513666_yc366y.jpg",
+  miku: "https://gokdjbydgprhsaagjhtp.supabase.co/storage/v1/object/public/product-photos/prod_1796584514177_u53dq4.jpg",
+  yotsuba: "https://gokdjbydgprhsaagjhtp.supabase.co/storage/v1/object/public/product-photos/prod_1796584514560_t59txr.jpg",
+  itsuki: "https://gokdjbydgprhsaagjhtp.supabase.co/storage/v1/object/public/product-photos/prod_1796584514923_r2acww.jpg",
+};
+
 const BRIDES = {
   ichika: {
     name_ru: "Ичика",
     name_en: "Ichika",
     title_ru: "Ичика Накано · Актриса",
     title_en: "Ichika Nakano · Actress",
-    desc_ru: "Старшая сестра и кинозвезда: тёплый розово-золотой стиль, лучи софитов сцены и золотые искры.",
-    desc_en: "Eldest sister & movie star: warm rose-gold palette, stage spotlight beams & golden glints.",
-    fx_label_ru: "🎬 Лучи софитов + золотое боке",
-    fx_label_en: "🎬 Stage spotlights + gold bokeh",
+    desc_ru: "Старшая сестра и кинозвезда: тёплый розово-золотой стиль, лучи софитов сцены и мягкая озвучка.",
+    desc_en: "Eldest sister & movie star: warm rose-gold palette, stage spotlight beams & warm voice.",
+    fx_label_ru: "🎬 Софиты сцены + арфа Ичики",
+    fx_label_en: "🎬 Stage spotlights + Ichika harp",
     pick_ru: "🎬 Выбор Ичики для тебя",
     icon: "🎬",
     color: "#f05982",
@@ -37,10 +48,10 @@ const BRIDES = {
     name_en: "Nino",
     title_ru: "Нино Накано · Ленты-бабочки",
     title_en: "Nino Nakano · Butterfly Ribbons",
-    desc_ru: "Дерзкая модница-цундэрэ: контрастный малиново-фиолетовый стиль и порхающие парные бабочки.",
-    desc_en: "Bold fashionista tsundere: berry-violet glamour & fluttering twin butterfly ribbons.",
-    fx_label_ru: "🦋 Порхающие бабочки и ленты",
-    fx_label_en: "🦋 Fluttering butterflies & ribbons",
+    desc_ru: "Дерзкая модница-цундэрэ: контрастный малиново-фиолетовый стиль, бабочки и яркая озвучка.",
+    desc_en: "Bold fashionista tsundere: berry-violet glamour, butterflies & lively voice.",
+    fx_label_ru: "🦋 Бабочки + искристый синт Нино",
+    fx_label_en: "🦋 Butterflies + Nino synth pop",
     pick_ru: "🦋 Дерзкий выбор Нино",
     icon: "🦋",
     color: "#ff2e7e",
@@ -53,10 +64,10 @@ const BRIDES = {
     name_en: "Miku",
     title_ru: "Мику Накано · Синие наушники",
     title_en: "Miku Nakano · Blue Headphones",
-    desc_ru: "Спокойствие, история и матча: глубокий сапфирово-голубой тон, звуковые волны и музыкальные ноты.",
-    desc_en: "Calmness, history & matcha: sapphire headphone blue, acoustic soundwaves & floating notes.",
-    fx_label_ru: "🎧 Звуковые волны + ноты",
-    fx_label_en: "🎧 Acoustic waves + music notes",
+    desc_ru: "Спокойствие, история и матча: сапфировый тон, звуковые волны наушников и тихий нежный голос.",
+    desc_en: "Calmness, history & matcha: sapphire headphone blue, acoustic waves & soft gentle voice.",
+    fx_label_ru: "🎧 Lo-Fi акустика + тихий голос Мику",
+    fx_label_en: "🎧 Lo-Fi acoustics + Miku voice",
     pick_ru: "🎧 Тихая рекомендация Мику",
     icon: "🎧",
     color: "#2979ff",
@@ -69,10 +80,10 @@ const BRIDES = {
     name_en: "Yotsuba",
     title_ru: "Ёцуба Накано · Клевер удачи",
     title_en: "Yotsuba Nakano · Lucky Clover",
-    desc_ru: "Бесконечная энергия и лента-ушки: свежий изумрудно-лаймовый цвет и кружащийся четырёхлистный клевер.",
-    desc_en: "Boundless energy & bunny ribbon: fresh emerald-lime palette & bouncy four-leaf clovers.",
-    fx_label_ru: "🍀 Четырёхлистный клевер на ветру",
-    fx_label_en: "🍀 Bouncing four-leaf clovers",
+    desc_ru: "Бесконечная энергия и лента-ушки: свежий изумрудный цвет, клевер и весёлый звонкий голос!",
+    desc_en: "Boundless energy & bunny ribbon: emerald-lime palette, clovers & cheerful voice!",
+    fx_label_ru: "🍀 Клевер + бодрый перезвон Ёцубы",
+    fx_label_en: "🍀 Lucky clovers + Yotsuba chime",
     pick_ru: "🍀 Счастливый вкус от Ёцубы",
     icon: "🍀",
     color: "#19b86e",
@@ -85,10 +96,10 @@ const BRIDES = {
     name_en: "Itsuki",
     title_ru: "Ицуки Накано · Звёздный гурман",
     title_en: "Itsuki Nakano · Starry Foodie",
-    desc_ru: "Серьёзная отличница со звёздами в волосах: клубнично-карамельная тема, мерцающее созвездие и кометы.",
-    desc_en: "Earnest honor student with star hairpins: strawberry-caramel theme, twinkling stars & meteors.",
-    fx_label_ru: "⭐ Мерцающие звёзды + падающая комета",
-    fx_label_en: "⭐ Twinkling stars + shooting meteor",
+    desc_ru: "Серьёзная отличница со звёздами в волосах: клубнично-карамельная тема, звёзды и милая озвучка.",
+    desc_en: "Earnest honor student with star hairpins: strawberry-caramel theme, stars & polite voice.",
+    fx_label_ru: "⭐ Звёздная шкатулка + голос Ицуки",
+    fx_label_en: "⭐ Star music-box + Itsuki voice",
     pick_ru: "⭐ Любимое лакомство Ицуки",
     icon: "⭐",
     color: "#f53b57",
@@ -102,7 +113,10 @@ const SISTER_ICONS = ["🎬", "🦋", "🎧", "🍀", "⭐"];
 const I18N = {
   ru: {
     tagline: "пять невест — пять стихий вкуса",
-    all: "Все",
+    tab_all: "Всё",
+    tab_liquid: "Жидкость",
+    tab_cons: "Расходники",
+    all_liquids: "Все жидкости",
     favs: "Избранное",
     search_ph: "Поиск вкуса или линейки…",
     add: "В корзину",
@@ -114,9 +128,9 @@ const I18N = {
     back: "← Назад к витрине",
     settings_title: "Настройки",
     tab_orders: "📦 Заказы",
-    tab_style: "🎨 Стиль и опции",
+    tab_style: "⚙️ Опции и стиль",
     change_style: "🎨 Изменить стиль",
-    choose_bride: "Выберите невесту (тема и спецэффекты)",
+    choose_bride: "Выберите невесту (тема, звуки и спецэффекты)",
     orders_all: "Все",
     orders_active: "Нынешние",
     orders_past: "Прошлые",
@@ -124,6 +138,10 @@ const I18N = {
     repeat_order: "🔁 Повторить заказ",
     repeated_ok: "Товары из заказа добавлены в корзину!",
     repeated_none: "Этих позиций сейчас нет в наличии",
+    sound_label: "Звуковые эффекты и озвучка невесты",
+    sound_off: "🔇 Выключен",
+    sound_on: "🔊 Включён",
+    sound_preview: "▶️ Прослушать озвучку: «Спасибо за заказик!»",
     perf_label: "Плавность и спецэффекты",
     perf_auto: "Авто",
     perf_full: "Максимум",
@@ -136,6 +154,9 @@ const I18N = {
     checkout: "Способ получения",
     pickup: "🏪 Самовывоз",
     delivery: "🚚 Доставка",
+    pay_method: "Способ оплаты",
+    pay_cash: "💵 Наличные",
+    pay_crypto: "💎 Крипта TG (USDT · TON)",
     phone: "Телефон для связи",
     address: "Адрес доставки",
     comment: "Комментарий к заказу (необязательно)",
@@ -144,7 +165,7 @@ const I18N = {
     total: "Итого",
     place: "Оформить заказ 💖",
     pay_note: "Оплата наличными при получении",
-    pickup_at: "Самовывоз:",
+    pickup_at: "Самовывоз",
     free: "Бесплатно",
     free_more: "🚚 До бесплатной доставки ещё {amount}",
     free_unlocked: "🎉 Бесплатная доставка активирована!",
@@ -153,8 +174,14 @@ const I18N = {
     age_yes: "Да, мне {age}+",
     age_no: "Нет",
     age_denied: "Извините, доступ разрешён только с {age} лет.",
+    wh_prompt_title: "Откуда будете заказывать?",
+    wh_prompt_sub: "Выберите ваш склад, чтобы сразу открылся нужный город и актуальный ассортимент.\nПозже склад всегда можно поменять в Настройках ⚙️",
+    wh_settings_title: "Склад заказа",
+    wh_settings_hint: "Показываем товары и остатки выбранного города",
+    wh_change_in_settings: "Сменить в настройках →",
+    in_stock_cnt: "{n} поз. в наличии",
     done_title: "Заказ оформлен!",
-    done_text: "Заказ №{id} на сумму {total} принят. Статус всегда можно посмотреть в Настройках → Заказы ✿",
+    done_text: "Заказ №{id} ({city}) на сумму {total} принят. Статус всегда можно посмотреть в Настройках → Заказы ✿",
     close: "Закрыть",
     to_shop: "Вернуться к витрине",
     open_orders: "📦 Открыть мои заказы",
@@ -162,10 +189,11 @@ const I18N = {
     err_phone: "Введите корректный номер телефона",
     err_addr: "Укажите полный адрес доставки",
     open_in_tg: "Откройте магазин через Telegram-бота 🌸",
+    left_short: "{n} шт",
     left: "осталось {n}",
-    last: "последний!",
+    last_short: "1 шт",
     pcs: "шт",
-    flavours: "{n} вкус.",
+    flavours: "{n} поз.",
     max: "Больше нет в наличии",
     added_fav: "Добавлено в избранное ♥",
     removed_fav: "Убрано из избранного",
@@ -177,7 +205,6 @@ const I18N = {
     sort_cheap: "Сортировка: сначала дешевле",
     sort_expensive: "Сортировка: сначала дороже",
     sort_stock: "Сортировка: больше в наличии",
-    city_label: "📍 Склад:",
     city_minsk: "Минск",
     city_borisov: "Борисов",
     city_switched: "📍 Выбран склад: {city}",
@@ -185,10 +212,13 @@ const I18N = {
   },
   en: {
     tagline: "five brides — five elements of taste",
-    all: "All",
+    tab_all: "All",
+    tab_liquid: "E-Liquid",
+    tab_cons: "Pods & Coils",
+    all_liquids: "All liquids",
     favs: "Saved",
     search_ph: "Search flavour or line…",
-    add: "Add to cart",
+    add: "Add",
     cart: "Cart",
     view_cart: "Cart",
     clear_cart: "Clear",
@@ -197,9 +227,9 @@ const I18N = {
     back: "← Back to shop",
     settings_title: "Settings",
     tab_orders: "📦 Orders",
-    tab_style: "🎨 Style & Options",
+    tab_style: "⚙️ Options & Style",
     change_style: "🎨 Change Style",
-    choose_bride: "Choose a Bride (theme & special FX)",
+    choose_bride: "Choose a Bride (theme, sound & FX)",
     orders_all: "All",
     orders_active: "Current",
     orders_past: "Past",
@@ -207,6 +237,10 @@ const I18N = {
     repeat_order: "🔁 Reorder items",
     repeated_ok: "Items added to your cart!",
     repeated_none: "These items are currently out of stock",
+    sound_label: "Sound FX & Bride Voice",
+    sound_off: "🔇 Off",
+    sound_on: "🔊 On",
+    sound_preview: "▶️ Preview Bride Voice",
     perf_label: "Smoothness & Special FX",
     perf_auto: "Auto",
     perf_full: "Max FX",
@@ -219,6 +253,9 @@ const I18N = {
     checkout: "Receiving method",
     pickup: "🏪 Pickup",
     delivery: "🚚 Delivery",
+    pay_method: "Payment method",
+    pay_cash: "💵 Cash",
+    pay_crypto: "💎 TG Crypto (USDT · TON)",
     phone: "Phone number",
     address: "Delivery address",
     comment: "Order comment (optional)",
@@ -227,7 +264,7 @@ const I18N = {
     total: "Total",
     place: "Place order 💖",
     pay_note: "Payment: cash on pickup / delivery",
-    pickup_at: "Pickup at:",
+    pickup_at: "Pickup",
     free: "Free",
     free_more: "🚚 Add {amount} more for free delivery",
     free_unlocked: "🎉 You unlocked free delivery!",
@@ -236,8 +273,14 @@ const I18N = {
     age_yes: "Yes, I'm {age}+",
     age_no: "No",
     age_denied: "Sorry, access is restricted to {age}+.",
+    wh_prompt_title: "Where are you ordering from?",
+    wh_prompt_sub: "Choose your city warehouse so we show available items right away.\nYou can switch anytime in Settings ⚙️",
+    wh_settings_title: "Order Warehouse",
+    wh_settings_hint: "Showing stock & prices for your selected city",
+    wh_change_in_settings: "Change in Settings →",
+    in_stock_cnt: "{n} in stock",
     done_title: "Order placed!",
-    done_text: "Order #{id} ({total}) received. Track it anytime in Settings → Orders ✿",
+    done_text: "Order #{id} ({city}, {total}) received. Track it in Settings → Orders ✿",
     close: "Close",
     to_shop: "Back to catalog",
     open_orders: "📦 View my orders",
@@ -245,8 +288,9 @@ const I18N = {
     err_phone: "Enter a valid phone number",
     err_addr: "Enter your delivery address",
     open_in_tg: "Please open this shop from the Telegram bot 🌸",
+    left_short: "{n} left",
     left: "{n} left",
-    last: "last one!",
+    last_short: "1 left",
     pcs: "pcs",
     flavours: "{n} items",
     max: "No more in stock",
@@ -260,7 +304,6 @@ const I18N = {
     sort_cheap: "Sort: lowest price first",
     sort_expensive: "Sort: highest price first",
     sort_stock: "Sort: most in stock",
-    city_label: "📍 City:",
     city_minsk: "Minsk",
     city_borisov: "Borisov",
     city_switched: "📍 Selected warehouse: {city}",
@@ -279,12 +322,11 @@ const esc = (s) =>
 // Cached DOM nodes
 const view = $("#view");
 const chips = $("#chips");
+const subChips = $("#subChips");
 const catalogControls = $("#catalogControls");
-const cityLbl = $("#cityLbl");
-const cityMinskBtn = $("#cityMinskBtn");
-const cityBorisovBtn = $("#cityBorisovBtn");
 const searchInput = $("#searchInput");
 const searchClear = $("#searchClear");
+const favFilterBtn = $("#favFilterBtn");
 const luckyBtn = $("#luckyBtn");
 const sortBtn = $("#sortBtn");
 const cartBar = $("#cartBar");
@@ -308,36 +350,52 @@ let cfg = {
   pickup_address_borisov: "",
   delivery_fee: 500,
   free_delivery_from: 5000,
+  usdt_ton_wallet: "",
+  usdt_byn_rate: 3.3,
+  notify_bot_username: "",
 };
 let isAdmin = false;
 let adminPendingCount = 0;
 let cats = [];
 let prods = [];
-let prodMap = new Map(); // O(1) lookup by product ID
-let activeCat = 0; // 0 = all, -1 = favourites, >0 = category id
+let prodMap = new Map();
+
+// 3 Main Tabs ("all" | "liquid" | "consumables") + Liquid Brand Sub-Chip + Fav toggle
+let mainTab = "all";
+let activeLiquidCat = 0; // 0 = all liquid lines, >0 = specific liquid category_id
+let onlyFavs = false;
 let searchQuery = "";
-let sortMode = 0; // 0 = default by line, 1 = price asc, 2 = price desc, 3 = stock desc
+let sortMode = 0;
 let currentView = "catalog";
 
-// Active customer warehouse (Minsk | Borisov) + per-city carts
+// Warehouse state: check URL ?wh= first, then localStorage
+if (URL_WH === "minsk" || URL_WH === "borisov") {
+  localStorage.setItem("nakano_wh", URL_WH);
+  localStorage.setItem("nakano_wh_chosen", "1");
+}
 let activeWarehouse = localStorage.getItem("nakano_wh") === "borisov" ? "borisov" : "minsk";
 
-// Settings state
-let settingsTab = "orders"; // orders | style
-let userOrderFilter = "all"; // all | active | past
+// Settings state (default tab = "style" so warehouse & style & sound are immediately accessible!)
+let settingsTab = "style"; // style | orders
+let userOrderFilter = "all";
 let cachedMyOrders = null;
 
-// Bride & Performance state
+// Bride, Performance & Sound state (Sound is STRICTLY OFF by default for all users!)
 let activeBride = localStorage.getItem("nakano_bride") || "nino";
-let perfMode = localStorage.getItem("nakano_perf") || "auto"; // auto | full | lite
+let perfMode = localStorage.getItem("nakano_perf") || "auto";
+let soundEnabled = localStorage.getItem("nakano_sound") === "1";
 
 function loadCartForWarehouse(wh) {
   const key = `vshop_cart_${wh}`;
   const raw = localStorage.getItem(key);
-  if (raw) return JSON.parse(raw);
+  if (raw) {
+    try { return JSON.parse(raw); } catch (_) { return {}; }
+  }
   if (wh === "minsk") {
     const legacy = localStorage.getItem("vshop_cart");
-    if (legacy) return JSON.parse(legacy);
+    if (legacy) {
+      try { return JSON.parse(legacy); } catch (_) { return {}; }
+    }
   }
   return {};
 }
@@ -346,6 +404,7 @@ let cart = loadCartForWarehouse(activeWarehouse);
 let favs = new Set(JSON.parse(localStorage.getItem("vshop_favs") || "[]"));
 let checkout = {
   delivery_type: "pickup",
+  payment_method: "cash", // "cash" | "usdt_ton"
   phone: localStorage.getItem("vshop_phone") || "",
   address: localStorage.getItem("vshop_address") || "",
   comment: "",
@@ -360,6 +419,7 @@ let adm = {
   ordersTotal: 0,
   newOrdersMinsk: 0,
   newOrdersBorisov: 0,
+  hasNotifyBot: false,
   categories: [],
   products: [],
   prodWarehouse: "all",
@@ -368,6 +428,180 @@ let adm = {
   statsWarehouse: "all",
   stats: null,
 };
+
+// ==========================================================================
+// 5-BRIDES ANIME SOUND ENGINE + VOICEOVER ("Спасибо за заказик!")
+// Muted by default (soundEnabled === false) until user turns it ON in Settings
+// ==========================================================================
+let audioCtx = null;
+const voiceBufferCache = new Map(); // brideKey -> AudioBuffer
+const voiceFetching = new Map();
+
+function ensureAudioCtx() {
+  if (!audioCtx) {
+    const Ctx = window.AudioContext || window.webkitAudioContext;
+    if (Ctx) audioCtx = new Ctx();
+  }
+  if (audioCtx && audioCtx.state === "suspended") {
+    audioCtx.resume().catch(() => {});
+  }
+  return audioCtx;
+}
+
+function preloadBrideVoice(brideKey) {
+  if (!soundEnabled || !BRIDE_VOICE_URLS[brideKey]) return;
+  if (voiceBufferCache.has(brideKey) || voiceFetching.has(brideKey)) return;
+  const ctx = ensureAudioCtx();
+  if (!ctx) return;
+  const p = fetch(BRIDE_VOICE_URLS[brideKey])
+    .then((r) => r.arrayBuffer())
+    .then((buf) => ctx.decodeAudioData(buf))
+    .then((decoded) => {
+      voiceBufferCache.set(brideKey, decoded);
+      voiceFetching.delete(brideKey);
+      return decoded;
+    })
+    .catch(() => {
+      voiceFetching.delete(brideKey);
+      return null;
+    });
+  voiceFetching.set(brideKey, p);
+}
+
+// Plays synthesized anime UI sound tailored to each of the 5 Nakano sisters
+function playSfx(kind = "tap") {
+  if (!soundEnabled) return;
+  const ctx = ensureAudioCtx();
+  if (!ctx) return;
+
+  const now = ctx.currentTime;
+  const playTone = (freq, startOffset, dur, vol = 0.08, type = "sine", lpFreq = 0) => {
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, now + startOffset);
+    gain.gain.setValueAtTime(0.0001, now + startOffset);
+    gain.gain.linearRampToValueAtTime(vol, now + startOffset + 0.012);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + startOffset + dur);
+
+    if (lpFreq > 0) {
+      const flt = ctx.createBiquadFilter();
+      flt.type = "lowpass";
+      flt.frequency.setValueAtTime(lpFreq, now + startOffset);
+      osc.connect(flt);
+      flt.connect(gain);
+    } else {
+      osc.connect(gain);
+    }
+    gain.connect(ctx.destination);
+    osc.start(now + startOffset);
+    osc.stop(now + startOffset + dur + 0.02);
+  };
+
+  if (activeBride === "ichika") {
+    // Actress Ichika: warm velvety harp / champagne spotlight glissando
+    if (kind === "theme") {
+      [523.25, 659.25, 783.99, 987.77].forEach((f, i) => playTone(f, i * 0.055, 0.34, 0.08, "triangle", 2400));
+    } else if (kind === "add") {
+      playTone(523.25, 0, 0.16, 0.075, "triangle", 2200);
+      playTone(659.25, 0.05, 0.22, 0.08, "sine");
+    } else if (kind === "remove") {
+      playTone(587.33, 0, 0.14, 0.06, "triangle", 1800);
+      playTone(440.0, 0.05, 0.16, 0.055, "sine");
+    } else {
+      playTone(659.25, 0, 0.13, 0.06, "triangle", 2200);
+    }
+  } else if (activeBride === "nino") {
+    // Tsundere Fashionista Nino: crisp twin-butterfly sparkle pop
+    if (kind === "theme") {
+      [587.33, 880.0, 1174.66, 1396.91].forEach((f, i) => playTone(f, i * 0.045, 0.24, 0.075, "sine"));
+    } else if (kind === "add") {
+      playTone(740.0, 0, 0.11, 0.075, "triangle");
+      playTone(1108.73, 0.045, 0.18, 0.08, "sine");
+    } else if (kind === "remove") {
+      playTone(740.0, 0, 0.1, 0.06, "sine");
+      playTone(554.37, 0.04, 0.13, 0.055, "sine");
+    } else {
+      playTone(880.0, 0, 0.085, 0.06, "sine");
+      playTone(1174.66, 0.03, 0.09, 0.045, "sine");
+    }
+  } else if (activeBride === "miku") {
+    // Headphones & Sengoku Miku: soft muffled headphone harmonic + gentle pentatonic koto pluck
+    if (kind === "theme") {
+      [440.0, 523.25, 659.25, 880.0].forEach((f, i) => playTone(f, i * 0.065, 0.38, 0.075, "sine", 1400));
+    } else if (kind === "add") {
+      playTone(440.0, 0, 0.18, 0.07, "triangle", 1350);
+      playTone(659.25, 0.055, 0.24, 0.07, "sine", 1500);
+    } else if (kind === "remove") {
+      playTone(523.25, 0, 0.16, 0.055, "sine", 1200);
+      playTone(392.0, 0.05, 0.18, 0.05, "sine", 1100);
+    } else {
+      playTone(523.25, 0, 0.14, 0.055, "sine", 1300);
+    }
+  } else if (activeBride === "yotsuba") {
+    // Energetic Clover Yotsuba: bouncy upbeat sunny major jump!
+    if (kind === "theme") {
+      [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => playTone(f, i * 0.042, 0.22, 0.085, "triangle"));
+    } else if (kind === "add") {
+      playTone(587.33, 0, 0.09, 0.08, "triangle");
+      playTone(783.99, 0.04, 0.1, 0.08, "triangle");
+      playTone(1046.5, 0.08, 0.18, 0.085, "sine");
+    } else if (kind === "remove") {
+      playTone(659.25, 0, 0.09, 0.06, "triangle");
+      playTone(493.88, 0.045, 0.13, 0.055, "triangle");
+    } else {
+      playTone(783.99, 0, 0.09, 0.065, "triangle");
+    }
+  } else {
+    // Starry Foodie Itsuki: crystal celesta / music-box star twinkle
+    if (kind === "theme") {
+      [659.25, 783.99, 987.77, 1318.51].forEach((f, i) => playTone(f, i * 0.055, 0.3, 0.075, "sine"));
+    } else if (kind === "add") {
+      playTone(783.99, 0, 0.14, 0.07, "sine");
+      playTone(1174.66, 0.05, 0.24, 0.075, "sine");
+    } else if (kind === "remove") {
+      playTone(783.99, 0, 0.12, 0.055, "sine");
+      playTone(587.33, 0.05, 0.15, 0.05, "sine");
+    } else {
+      playTone(987.77, 0, 0.12, 0.06, "sine");
+    }
+  }
+}
+
+// Plays the active bride's voice line: "Спасибо за заказик!"
+async function playBrideThanksVoice(brideKey = activeBride) {
+  if (!soundEnabled) return;
+  const url = BRIDE_VOICE_URLS[brideKey] || BRIDE_VOICE_URLS.nino;
+  const ctx = ensureAudioCtx();
+
+  try {
+    if (ctx) {
+      let buf = voiceBufferCache.get(brideKey);
+      if (!buf) {
+        preloadBrideVoice(brideKey);
+        const inflight = voiceFetching.get(brideKey);
+        if (inflight) buf = await inflight;
+      }
+      if (buf) {
+        const src = ctx.createBufferSource();
+        src.buffer = buf;
+        const gain = ctx.createGain();
+        gain.gain.value = 1.0;
+        src.connect(gain);
+        gain.connect(ctx.destination);
+        src.start(0);
+        return;
+      }
+    }
+  } catch (_) {}
+
+  // Fallback to HTML5 Audio element
+  try {
+    const a = new Audio(url);
+    a.volume = 1.0;
+    await a.play();
+  } catch (_) {}
+}
 
 // ---------------- Device Performance Detection & Bride Special FX ----------------
 function isLowEndDevice() {
@@ -379,7 +613,7 @@ function isLowEndDevice() {
 function isLiteActive() {
   if (perfMode === "lite") return true;
   if (perfMode === "full") return false;
-  return false; // in 'auto', we keep FX enabled with reduced particle count on low-end devices
+  return false;
 }
 
 function particleMultiplier() {
@@ -399,9 +633,7 @@ function rebuildBrideStage() {
   const frag = document.createDocumentFragment();
 
   if (activeBride === "ichika") {
-    // Cinema spotlights + rising golden glints
-    const positions = [14, 76];
-    positions.forEach((leftPct, idx) => {
+    [14, 76].forEach((leftPct, idx) => {
       const beam = document.createElement("div");
       beam.className = "fx-spotlight";
       beam.style.left = leftPct + "vw";
@@ -420,7 +652,6 @@ function rebuildBrideStage() {
       frag.appendChild(el);
     }
   } else if (activeBride === "nino") {
-    // Fluttering twin butterfly ribbons
     const n = Math.max(5, Math.round(9 * mult));
     const syms = ["🦋", "🎀", "🦋", "🌸"];
     for (let i = 0; i < n; i++) {
@@ -433,9 +664,7 @@ function rebuildBrideStage() {
       frag.appendChild(el);
     }
   } else if (activeBride === "miku") {
-    // Expanding headphone acoustic soundwaves + floating music notes
-    const waveCenters = [[20, 26], [82, 64]];
-    waveCenters.forEach(([x, y], idx) => {
+    [[20, 26], [82, 64]].forEach(([x, y], idx) => {
       for (let k = 0; k < 2; k++) {
         const w = document.createElement("div");
         w.className = "fx-wave";
@@ -457,7 +686,6 @@ function rebuildBrideStage() {
       frag.appendChild(el);
     }
   } else if (activeBride === "yotsuba") {
-    // Bouncy tumbling four-leaf clovers
     const n = Math.max(5, Math.round(9 * mult));
     const syms = ["🍀", "🍃", "🍀", "✨"];
     for (let i = 0; i < n; i++) {
@@ -470,7 +698,6 @@ function rebuildBrideStage() {
       frag.appendChild(el);
     }
   } else if (activeBride === "itsuki") {
-    // Twinkling hair-stars constellation + shooting star meteor
     const n = Math.max(6, Math.round(11 * mult));
     const syms = ["⭐", "✦", "🌟"];
     for (let i = 0; i < n; i++) {
@@ -502,12 +729,14 @@ function applyBrideTheme(brideKey, withToast = false, burstCoords = null) {
     tg?.setBackgroundColor?.(b.tgBg);
   } catch (_) {}
   rebuildBrideStage();
+  if (soundEnabled) preloadBrideVoice(brideKey);
 
   if (burstCoords) {
     spawnTapFX(burstCoords.x, burstCoords.y, b.sparks);
   }
   if (withToast) {
     haptic("medium");
+    playSfx("theme");
     showToast(`${b.icon} ${uLang === "en" ? b.title_en : b.title_ru}`);
   }
 }
@@ -517,7 +746,6 @@ function spawnTapFX(x, y, customSymbols = null) {
   if (isLiteActive() || !fxLayer || !x || !y || activeSparks > 14) return;
   const b = BRIDES[activeBride] || BRIDES.nino;
 
-  // Miku signature acoustic soundwave ring on tap
   if (activeBride === "miku") {
     const ring = document.createElement("div");
     ring.className = "tap-ring";
@@ -535,7 +763,7 @@ function spawnTapFX(x, y, customSymbols = null) {
     el.className = "spark-p";
     el.textContent = symbols[i % symbols.length];
     const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.4;
-    const dist = 28 + Math.random() * 34;
+    const dist = 24 + Math.random() * 28;
     el.style.left = x + "px";
     el.style.top = y + "px";
     el.style.setProperty("--dx", Math.round(Math.cos(angle) * dist) + "px");
@@ -565,15 +793,46 @@ function showToast(msg) {
   toastTimer = setTimeout(() => toastEl.classList.remove("show"), 2200);
 }
 
+function copyText(str, okMsg = "Скопировано 📋") {
+  navigator.clipboard?.writeText(String(str)).then(() => {
+    haptic();
+    playSfx("tap");
+    showToast(okMsg);
+  }).catch(() => {
+    const ta = document.createElement("textarea");
+    ta.value = String(str);
+    document.body.appendChild(ta);
+    ta.select();
+    document.execCommand("copy");
+    ta.remove();
+    showToast(okMsg);
+  });
+}
+
 function money(cents) {
   const cur = cfg.currency || "BYN";
   const amount = (cents / 100).toFixed(2).replace(/\.00$/, "");
   return /^[A-Za-zА-Яа-яЁё]+$/.test(cur) ? `${amount} ${cur}` : `${cur}${(cents / 100).toFixed(2)}`;
 }
 
+function calcUsdtFromCents(cents) {
+  const rate = Number(cfg.usdt_byn_rate) > 0 ? Number(cfg.usdt_byn_rate) : 3.3;
+  return (Math.ceil(((cents / 100) / rate) * 100) / 100).toFixed(2);
+}
+
 function fmtDate(epochSec) {
   const d = new Date(Number(epochSec) * 1000);
   return d.toLocaleString("ru-RU", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }).replace(",", "");
+}
+
+// Distinguishes "Расходники" (картриджи/испарители) from "Жидкость"
+function isConsumableCategoryName(name) {
+  return /(картридж|расходник|испар|койл|coil|pod\s*картридж|vaporesso|xros)/i.test(String(name || ""));
+}
+
+function isConsumableProduct(p) {
+  const cName = catName(p.category_id);
+  return isConsumableCategoryName(cName) || /(картридж|испаритель)/i.test(String(p.name || ""));
 }
 
 const saveCart = () => localStorage.setItem(`vshop_cart_${activeWarehouse}`, JSON.stringify(cart));
@@ -625,22 +884,31 @@ function clampCartToActiveWarehouse() {
 
 function switchCustomerWarehouse(wh, silent = false) {
   const next = wh === "borisov" ? "borisov" : "minsk";
-  if (next === activeWarehouse && !silent) return;
   saveCart();
   activeWarehouse = next;
   localStorage.setItem("nakano_wh", activeWarehouse);
+  localStorage.setItem("nakano_wh_chosen", "1");
   cart = loadCartForWarehouse(activeWarehouse);
   clampCartToActiveWarehouse();
   updateHeaderUI();
+
+  // Persist user's warehouse preference on backend asynchronously
+  if (tg?.initData || IS_DEMO) {
+    api("/warehouse", { method: "POST", body: JSON.stringify({ warehouse: activeWarehouse }) }).catch(() => {});
+  }
+
   if (!silent) {
     haptic("medium");
+    playSfx("tab");
     showToast(T("city_switched", { city: cityTitle(activeWarehouse) }));
   }
   if (currentView === "catalog") {
-    renderChips();
+    renderMainTabs();
     renderCatalogGrid();
   } else if (currentView === "cart") {
     renderCart();
+  } else if (currentView === "settings") {
+    renderSettingsShell();
   }
 }
 
@@ -706,6 +974,7 @@ function compressImageToBase64(file, maxSide = 900, quality = 0.84) {
 // ---------------- Demo Backend (?demo=1) ----------------
 const DEMO_DB = {
   age_confirmed: true,
+  warehouse: null,
   categories: [
     { id: 1, name: "Catswill Malasian 50mg" },
     { id: 2, name: "Злая Монашка 70mg" },
@@ -723,18 +992,12 @@ const DEMO_DB = {
       id: 102, user_id: 1, username: "beerezka", name: "Алексей", phone: "+375 29 123-45-67",
       delivery_type: "pickup", address: "", comment: "Заберу вечером",
       subtotal: 3700, delivery_fee: 0, total: 3700, status: "new", warehouse: "minsk",
+      payment_method: "usdt_ton", payment_status: "paid_reported", usdt_amount: 11.22,
       created_at: Math.floor(Date.now() / 1000) - 600,
       items: [
         { product_id: 1, name: "Catswill Malasian 50mg · Лимонад груша лимон", price: 1700, qty: 1 },
         { product_id: 2, name: "Злая Монашка 70mg · Дикая Малина с Черникой", price: 2000, qty: 1 },
       ],
-    },
-    {
-      id: 101, user_id: 1, username: "beerezka", name: "Алексей", phone: "+375 29 123-45-67",
-      delivery_type: "delivery", address: "ул. Гагарина 42", comment: "",
-      subtotal: 2400, delivery_fee: 500, total: 2900, status: "done", warehouse: "borisov",
-      created_at: Math.floor(Date.now() / 1000) - 86400 * 3,
-      items: [{ product_id: 4, name: "Картриджи · Картридж XROS 0.4 Ом 3 мл CorEX 3.0", price: 1200, qty: 2 }],
     },
   ],
 };
@@ -745,9 +1008,10 @@ async function demoApi(route, opts = {}) {
   const [path, qs] = route.split("?");
   const params = new URLSearchParams(qs || "");
 
-  if (path === "/config") return { ...cfg };
-  if (path === "/me") return { user_id: 1, age_confirmed: DEMO_DB.age_confirmed, lang: uLang, is_admin: true };
+  if (path === "/config") return { ...cfg, usdt_ton_wallet: cfg.usdt_ton_wallet || "UQDemoTelegramWalletTonAddressXXXX" };
+  if (path === "/me") return { user_id: 1, age_confirmed: DEMO_DB.age_confirmed, lang: uLang, warehouse: DEMO_DB.warehouse, is_admin: true };
   if (path === "/confirm-age") { DEMO_DB.age_confirmed = true; return { ok: true }; }
+  if (path === "/warehouse") { DEMO_DB.warehouse = body.warehouse; return { ok: true, warehouse: body.warehouse }; }
   if (path === "/lang") return { ok: true, lang: body.lang };
   if (path === "/catalog") {
     return {
@@ -758,6 +1022,7 @@ async function demoApi(route, opts = {}) {
   if (path === "/my-orders") return { orders: [...DEMO_DB.orders] };
   if (path === "/order") {
     const wh = body.warehouse === "borisov" ? "borisov" : "minsk";
+    const pm = body.payment_method === "usdt_ton" ? "usdt_ton" : "cash";
     let sub = 0;
     const items = body.items.map((it) => {
       const p = DEMO_DB.products.find((x) => x.id === it.id);
@@ -768,20 +1033,37 @@ async function demoApi(route, opts = {}) {
       return { product_id: p.id, name: `${catName(p.category_id, DEMO_DB.categories)} · ${p.name}`, price: p.price, qty: it.qty };
     });
     const fee = body.delivery_type === "delivery" ? (cfg.free_delivery_from && sub >= cfg.free_delivery_from ? 0 : cfg.delivery_fee) : 0;
+    const tot = sub + fee;
+    const usdt = pm === "usdt_ton" ? calcUsdtFromCents(tot) : null;
     const id = (DEMO_DB.orders[0]?.id || 100) + 1;
     DEMO_DB.orders.unshift({
       id, user_id: 1, username: "demo_user", name: "Демо Клиент", phone: body.phone,
       delivery_type: body.delivery_type, address: body.address || "", comment: body.comment || "",
-      subtotal: sub, delivery_fee: fee, total: sub + fee, status: "new", warehouse: wh,
+      subtotal: sub, delivery_fee: fee, total: tot, status: "new", warehouse: wh,
+      payment_method: pm, payment_status: "unpaid", usdt_amount: usdt,
       created_at: Math.floor(Date.now() / 1000), items,
     });
-    return { ok: true, order_id: id, warehouse: wh, total: money(sub + fee) };
+    return {
+      ok: true,
+      order_id: id,
+      warehouse: wh,
+      payment_method: pm,
+      usdt_amount: usdt,
+      usdt_ton_wallet: cfg.usdt_ton_wallet || "UQDemoTelegramWalletTonAddressXXXX",
+      total: money(tot),
+    };
+  }
+  if (path === "/order-paid") {
+    const o = DEMO_DB.orders.find((x) => x.id === body.order_id);
+    if (o) o.payment_status = "paid_reported";
+    return { ok: true, payment_status: "paid_reported" };
   }
   if (path === "/admin/bootstrap") {
     const mNew = DEMO_DB.orders.filter((o) => o.status === "new" && (o.warehouse || "minsk") === "minsk").length;
     const bNew = DEMO_DB.orders.filter((o) => o.status === "new" && o.warehouse === "borisov").length;
     return {
       settings: cfg,
+      has_notify_bot: adm.hasNotifyBot,
       categories: [...DEMO_DB.categories],
       products: [...DEMO_DB.products],
       new_orders_count: mNew + bNew,
@@ -816,7 +1098,7 @@ async function demoApi(route, opts = {}) {
       top_products: [{ name: "Злая Монашка 70mg · Дикая Малина с Черникой", qty: 9, revenue: 18000 }],
       warehouses: {
         minsk: { units: 20, skus: 4, stock_value: 30500, orders_count: 1, revenue: 3700 },
-        borisov: { units: 8, skus: 3, stock_value: 10700, orders_count: 1, revenue: 2900 },
+        borisov: { units: 8, skus: 3, stock_value: 10700, orders_count: 0, revenue: 0 },
       },
     };
   }
@@ -870,7 +1152,23 @@ async function demoApi(route, opts = {}) {
     return { ok: true, product: p };
   }
   if (path === "/admin/upload-photo") return { ok: true, url: body.data_base64 };
-  if (path === "/admin/settings") { Object.assign(cfg, body, { delivery_fee: Number(body.delivery_fee), free_delivery_from: Number(body.free_delivery_from), min_age: Number(body.min_age) }); return { ok: true, settings: cfg }; }
+  if (path === "/admin/settings") {
+    Object.assign(cfg, body, {
+      delivery_fee: Number(body.delivery_fee),
+      free_delivery_from: Number(body.free_delivery_from),
+      min_age: Number(body.min_age),
+      usdt_byn_rate: Number(body.usdt_byn_rate) || 3.3,
+    });
+    if (body.notify_bot_token && body.notify_bot_token !== "CLEAR") {
+      adm.hasNotifyBot = true;
+      cfg.notify_bot_username = "demo_orders_bot";
+    } else if (body.notify_bot_token === "CLEAR") {
+      adm.hasNotifyBot = false;
+      cfg.notify_bot_username = "";
+    }
+    return { ok: true, settings: cfg, has_notify_bot: adm.hasNotifyBot };
+  }
+  if (path === "/admin/test-notify") return { ok: true };
   if (path === "/admin/broadcast") return { ok: true, total: 17, delivered: 17, failed: 0 };
   if (path === "/admin/import-csv") return { ok: true, added: 5 };
   return { ok: true };
@@ -941,6 +1239,7 @@ function setQty(id, delta) {
   if (next === 0) delete cart[pid];
   else cart[pid] = next;
   haptic();
+  playSfx(delta > 0 ? "add" : "remove");
   saveCart();
   updateCartIndicators();
   return true;
@@ -956,18 +1255,15 @@ function toggleFav(pid) {
     showToast(T("added_fav"));
   }
   haptic();
+  playSfx("tap");
   saveFavs();
+  updateFavToolBtn();
 }
 
-function updateCityBarUI() {
-  if (!cityMinskBtn || !cityBorisovBtn) return;
-  if (cityLbl) cityLbl.textContent = T("city_label");
-  const mSkus = prods.filter((p) => isAvailInWh(p, "minsk")).length;
-  const bSkus = prods.filter((p) => isAvailInWh(p, "borisov")).length;
-  cityMinskBtn.textContent = `📍 ${T("city_minsk")}${prods.length ? ` (${mSkus})` : ""}`;
-  cityBorisovBtn.textContent = `📍 ${T("city_borisov")}${prods.length ? ` (${bSkus})` : ""}`;
-  cityMinskBtn.classList.toggle("active", activeWarehouse === "minsk");
-  cityBorisovBtn.classList.toggle("active", activeWarehouse === "borisov");
+function updateFavToolBtn() {
+  if (!favFilterBtn) return;
+  favFilterBtn.classList.toggle("active", onlyFavs);
+  favFilterBtn.textContent = onlyFavs || favs.size > 0 ? "♥" : "♡";
 }
 
 function updateHeaderUI() {
@@ -978,7 +1274,7 @@ function updateHeaderUI() {
   searchInput.placeholder = T("search_ph");
   settingsBtn.classList.toggle("active", currentView === "settings");
   topCartBtn.classList.toggle("active", currentView === "cart");
-  updateCityBarUI();
+  updateFavToolBtn();
   updateCartIndicators();
 }
 
@@ -1045,18 +1341,46 @@ function updateFavInPlace(pid) {
   }
 }
 
-// ---------------- Customer Storefront Views ----------------
-function renderChips() {
-  const availSet = new Set(prods.filter((p) => isAvailInWh(p)).map((p) => p.category_id));
-  const favChip = favs.size ? [{ id: -1, name: `♥ ${T("favs")} (${favs.size})` }] : [];
-  const items = [
-    { id: 0, name: `✿ ${T("all")}` },
-    ...favChip,
-    ...cats.filter((c) => availSet.has(c.id)).map((c) => ({ id: c.id, name: c.name })),
+// ==========================================================================
+// CUSTOMER STOREFRONT: 3 MAIN TABS ("Всё", "Жидкость", "Расходники")
+// + 2x Smaller 3-Column Product Cards
+// ==========================================================================
+function renderMainTabs() {
+  const tabs = [
+    { key: "all", icon: "✨", label: T("tab_all") },
+    { key: "liquid", icon: "💧", label: T("tab_liquid") },
+    { key: "consumables", icon: "🔌", label: T("tab_cons") },
   ];
-  chips.innerHTML = items
-    .map((c) => `<button class="chip ${c.id === activeCat ? "active" : ""}" data-c="${c.id}" type="button">${esc(c.name)}</button>`)
+  chips.innerHTML = tabs
+    .map(
+      (t) =>
+        `<button class="main-tab ${mainTab === t.key ? "active" : ""}" data-mtab="${t.key}" type="button">${t.icon} ${esc(t.label)}</button>`,
+    )
     .join("");
+
+  // Show liquid brand lines ONLY when the customer taps "Жидкость"
+  if (mainTab === "liquid") {
+    const availProds = prods.filter((p) => isAvailInWh(p) && !isConsumableProduct(p));
+    const availCatIds = new Set(availProds.map((p) => p.category_id));
+    const liquidCats = cats.filter((c) => availCatIds.has(c.id) && !isConsumableCategoryName(c.name));
+
+    if (activeLiquidCat && !availCatIds.has(activeLiquidCat)) activeLiquidCat = 0;
+
+    if (liquidCats.length > 1) {
+      const subItems = [
+        { id: 0, name: `💧 ${T("all_liquids")}` },
+        ...liquidCats.map((c) => ({ id: c.id, name: c.name })),
+      ];
+      subChips.innerHTML = subItems
+        .map((c) => `<button class="chip ${c.id === activeLiquidCat ? "active" : ""}" data-lcat="${c.id}" type="button">${esc(c.name)}</button>`)
+        .join("");
+      subChips.classList.remove("hidden");
+    } else {
+      subChips.classList.add("hidden");
+    }
+  } else {
+    subChips.classList.add("hidden");
+  }
 }
 
 function cardHtml(p) {
@@ -1067,22 +1391,21 @@ function cardHtml(p) {
     st == null
       ? ""
       : st === 1
-      ? `<span class="badge low">🔥 ${T("last")}</span>`
+      ? `<span class="badge low">🔥 ${T("last_short")}</span>`
       : st <= 3
-      ? `<span class="badge low">${T("left", { n: st })}</span>`
-      : `<span class="badge">${T("left", { n: st })}</span>`;
+      ? `<span class="badge low">${T("left_short", { n: st })}</span>`
+      : `<span class="badge">${T("left_short", { n: st })}</span>`;
   const isFav = favs.has(Number(p.id));
   return `
     <div class="card" style="--tone:${tone}">
       <div class="card-media" data-detail="${p.id}">
         ${badge}
         <button class="fav-btn ${isFav ? "active" : ""}" data-fav="${p.id}" type="button" aria-label="Избранное">${isFav ? "♥" : "♡"}</button>
-        ${p.photo ? `<img loading="lazy" decoding="async" width="300" height="300" src="${esc(p.photo)}" alt="">` : `<div class="ph">${sIcon}</div>`}
+        ${p.photo ? `<img loading="lazy" decoding="async" width="160" height="140" src="${esc(p.photo)}" alt="">` : `<div class="ph">${sIcon}</div>`}
       </div>
       <div class="b">
-        <div class="line">${sIcon} ${esc(catName(p.category_id))}</div>
+        <div class="line">${esc(catName(p.category_id))}</div>
         <div class="name" data-detail="${p.id}">${esc(p.name)}</div>
-        <div class="desc">${esc(p.description || "")}</div>
         <div class="price">${money(p.price)}</div>
         <div data-ctrl="${p.id}">${cardControlHtml(p)}</div>
       </div>
@@ -1092,6 +1415,7 @@ function cardHtml(p) {
 function openProductModal(pid, customTitlePrefix = "") {
   const p = prodMap.get(Number(pid));
   if (!p) return;
+  playSfx("tap");
   const sIcon = sisterIconOf(p.category_id);
   const renderSheet = () => {
     const q = cart[p.id] || 0;
@@ -1144,18 +1468,27 @@ function renderCatalogView() {
   catalogControls.classList.remove("hidden");
   setBackHandler(null);
   updateHeaderUI();
-  renderChips();
+  renderMainTabs();
   renderCatalogGrid();
 }
 
 function renderCatalogGrid() {
   const q = searchQuery.trim().toLowerCase();
   let list = prods.filter((p) => isAvailInWh(p));
-  if (activeCat === -1) {
-    list = list.filter((p) => favs.has(Number(p.id)));
-  } else if (activeCat > 0) {
-    list = list.filter((p) => p.category_id === activeCat);
+
+  if (mainTab === "liquid") {
+    list = list.filter((p) => !isConsumableProduct(p));
+    if (activeLiquidCat > 0) {
+      list = list.filter((p) => p.category_id === activeLiquidCat);
+    }
+  } else if (mainTab === "consumables") {
+    list = list.filter((p) => isConsumableProduct(p));
   }
+
+  if (onlyFavs) {
+    list = list.filter((p) => favs.has(Number(p.id)));
+  }
+
   if (q) {
     list = list.filter((p) => {
       const cName = catName(p.category_id).toLowerCase();
@@ -1164,23 +1497,21 @@ function renderCatalogGrid() {
   }
 
   if (!list.length) {
-    view.innerHTML = `<div class="center"><div class="big">${activeCat === -1 ? "♡" : "🌸"}</div><div class="bubble">${activeCat === -1 ? T("no_favs") : T("no_products")}</div></div>`;
+    view.innerHTML = `<div class="center"><div class="big">${onlyFavs ? "♡" : "🌸"}</div><div class="bubble">${onlyFavs ? T("no_favs") : T("no_products")}</div></div>`;
     updateCartIndicators();
     return;
   }
 
-  // Flat sorted mode if user selected price/stock sorting
   if (sortMode !== 0) {
     const sorted = [...list];
     if (sortMode === 1) sorted.sort((a, b) => a.price - b.price);
     else if (sortMode === 2) sorted.sort((a, b) => b.price - a.price);
     else if (sortMode === 3) sorted.sort((a, b) => (whStock(b) ?? 999) - (whStock(a) ?? 999));
-    view.innerHTML = `<div class="grid" style="margin-top:8px">${sorted.map(cardHtml).join("")}</div>`;
+    view.innerHTML = `<div class="grid" style="margin-top:6px">${sorted.map(cardHtml).join("")}</div>`;
     updateCartIndicators();
     return;
   }
 
-  // Grouped by product line
   const groups = cats
     .map((c) => ({ c, items: list.filter((p) => p.category_id === c.id) }))
     .filter((g) => g.items.length > 0);
@@ -1202,7 +1533,7 @@ function renderCatalogGrid() {
   updateCartIndicators();
 }
 
-// Single delegated event listener on #view for catalog cards (zero per-card listener overhead!)
+// Delegated event listener on #view for catalog cards
 view.addEventListener("click", (e) => {
   if (currentView !== "catalog") return;
 
@@ -1233,13 +1564,12 @@ view.addEventListener("click", (e) => {
     const pid = favBtn.dataset.fav;
     spawnTapFX(e.clientX, e.clientY, ["♥", "✦"]);
     toggleFav(pid);
-    if (activeCat === -1) {
-      if (!favs.size) activeCat = 0;
-      renderChips();
+    if (onlyFavs) {
+      if (!favs.size) onlyFavs = false;
+      updateFavToolBtn();
       renderCatalogGrid();
     } else {
       updateFavInPlace(pid);
-      renderChips();
     }
     return;
   }
@@ -1250,21 +1580,107 @@ view.addEventListener("click", (e) => {
   }
 });
 
-// Delegated listener for category chips
+// Delegated listener for 3 main tabs ("Всё", "Жидкость", "Расходники")
 chips.addEventListener("click", (e) => {
-  const chip = e.target.closest(".chip");
-  if (!chip) return;
-  activeCat = Number(chip.dataset.c);
+  const btn = e.target.closest("[data-mtab]");
+  if (!btn) return;
+  mainTab = btn.dataset.mtab;
+  if (mainTab !== "liquid") activeLiquidCat = 0;
   haptic();
-  renderChips();
+  playSfx("tab");
+  renderMainTabs();
   renderCatalogGrid();
   window.scrollTo({ top: 0, behavior: "smooth" });
 });
 
-// ==========================================================================
-// SETTINGS MENU (Top-Left Gear Button: "Заказы" Tab + "Изменить стиль" + Extras)
-// ==========================================================================
+// Delegated listener for liquid sub-line chips
+subChips.addEventListener("click", (e) => {
+  const chip = e.target.closest(".chip");
+  if (!chip) return;
+  activeLiquidCat = Number(chip.dataset.lcat);
+  haptic();
+  playSfx("tap");
+  renderMainTabs();
+  renderCatalogGrid();
+});
 
+// ==========================================================================
+// WAREHOUSE CARDS BUILDER (Used in First-Entry Onboarding & Settings)
+// ==========================================================================
+function buildWarehouseCardsHtml() {
+  const mSkus = prods.filter((p) => isAvailInWh(p, "minsk")).length;
+  const bSkus = prods.filter((p) => isAvailInWh(p, "borisov")).length;
+  return `
+    <div class="wh-cards-grid">
+      <button type="button" class="wh-select-card ${activeWarehouse === "minsk" ? "active" : ""}" data-pick-wh="minsk">
+        <div class="wh-card-top">
+          <span class="wh-card-icon">🏙</span>
+          <span class="wh-card-check">✓</span>
+        </div>
+        <div class="wh-card-city">${esc(T("city_minsk"))}</div>
+        <span class="wh-card-count">${esc(T("in_stock_cnt", { n: mSkus }))}</span>
+      </button>
+
+      <button type="button" class="wh-select-card ${activeWarehouse === "borisov" ? "active" : ""}" data-pick-wh="borisov">
+        <div class="wh-card-top">
+          <span class="wh-card-icon">📍</span>
+          <span class="wh-card-check">✓</span>
+        </div>
+        <div class="wh-card-city">${esc(T("city_borisov"))}</div>
+        <span class="wh-card-count">${esc(T("in_stock_cnt", { n: bSkus }))}</span>
+      </button>
+    </div>`;
+}
+
+// First-entry Warehouse Prompt if user hasn't picked a warehouse in the bot yet
+function renderWarehousePrompt() {
+  currentView = "wh_prompt";
+  catalogControls.classList.add("hidden");
+  cartBar.classList.add("hidden");
+  setBackHandler(null);
+  updateHeaderUI();
+
+  const mSkus = prods.filter((p) => isAvailInWh(p, "minsk")).length;
+  const bSkus = prods.filter((p) => isAvailInWh(p, "borisov")).length;
+
+  view.innerHTML = `
+    <div class="panel" style="margin-top:16px;text-align:center;padding:20px 14px">
+      <div style="font-size:44px;line-height:1;margin-bottom:8px">📍</div>
+      <h2 style="justify-content:center;font-size:19px">${esc(T("wh_prompt_title"))}</h2>
+      <p style="margin:4px 0 14px;font-size:13px;color:var(--ink-soft);white-space:pre-line">${esc(T("wh_prompt_sub"))}</p>
+      <div class="wh-cards-grid" style="text-align:left">
+        <button type="button" class="wh-select-card" data-init-wh="minsk">
+          <div class="wh-card-top">
+            <span class="wh-card-icon" style="background:linear-gradient(135deg,var(--accent),var(--accent-2));color:#fff">🏙</span>
+            <span style="font-size:18px;color:var(--accent);font-weight:900">→</span>
+          </div>
+          <div class="wh-card-city">${esc(T("city_minsk"))}</div>
+          <span class="wh-card-count">${esc(T("in_stock_cnt", { n: mSkus }))}</span>
+        </button>
+
+        <button type="button" class="wh-select-card" data-init-wh="borisov">
+          <div class="wh-card-top">
+            <span class="wh-card-icon" style="background:linear-gradient(135deg,var(--accent),var(--accent-2));color:#fff">📍</span>
+            <span style="font-size:18px;color:var(--accent);font-weight:900">→</span>
+          </div>
+          <div class="wh-card-city">${esc(T("city_borisov"))}</div>
+          <span class="wh-card-count">${esc(T("in_stock_cnt", { n: bSkus }))}</span>
+        </button>
+      </div>
+    </div>`;
+
+  view.querySelectorAll("[data-init-wh]").forEach((btn) => {
+    btn.onclick = (e) => {
+      spawnTapFX(e.clientX, e.clientY);
+      switchCustomerWarehouse(btn.dataset.initWh);
+      renderCatalogView();
+    };
+  });
+}
+
+// ==========================================================================
+// SETTINGS MENU (Warehouse Cards + Sound Toggle + Bride Style + Orders Tab)
+// ==========================================================================
 function openSettingsView(initialTab = null) {
   if (initialTab) settingsTab = initialTab;
   currentView = "settings";
@@ -1281,16 +1697,20 @@ function renderSettingsShell() {
   view.innerHTML = `
     <div class="settings-tabs">
       <button id="stBackBtn" style="flex:0 0 auto" type="button">←</button>
-      <button data-stab="orders" class="${settingsTab === "orders" ? "active" : ""}" type="button">${T("tab_orders")}</button>
       <button data-stab="style" class="${settingsTab === "style" ? "active" : ""}" type="button">${T("tab_style")}</button>
+      <button data-stab="orders" class="${settingsTab === "orders" ? "active" : ""}" type="button">${T("tab_orders")}</button>
     </div>
     <div id="settingsBody"></div>`;
 
-  $("#stBackBtn").onclick = backToCatalog;
+  $("#stBackBtn").onclick = () => {
+    playSfx("tap");
+    backToCatalog();
+  };
   view.querySelectorAll("[data-stab]").forEach((btn) => {
     btn.onclick = () => {
       settingsTab = btn.dataset.stab;
       haptic();
+      playSfx("tab");
       renderSettingsShell();
     };
   });
@@ -1303,7 +1723,7 @@ function renderSettingsShell() {
   }
 }
 
-// ---- Settings Tab 1: ALL Customer Orders (Current & Past + 1-Tap Reorder) ----
+// ---- Settings Tab: ALL Customer Orders (Current & Past + Crypto Info + Reorder) ----
 async function renderSettingsOrdersTab(box) {
   box.innerHTML = `
     <div class="panel" style="margin-bottom:6px">
@@ -1324,6 +1744,7 @@ async function renderSettingsOrdersTab(box) {
     btn.onclick = () => {
       userOrderFilter = btn.dataset.uf;
       haptic();
+      playSfx("tap");
       renderSettingsOrdersTab(box);
     };
   });
@@ -1338,7 +1759,6 @@ async function renderSettingsOrdersTab(box) {
     const activeCnt = cachedMyOrders.filter((o) => isActiveStatus(o.status)).length;
     const pastCnt = cachedMyOrders.length - activeCnt;
 
-    // Update filter counts cleanly
     const fAll = box.querySelector('[data-uf="all"]');
     const fAct = box.querySelector('[data-uf="active"]');
     const fPast = box.querySelector('[data-uf="past"]');
@@ -1360,17 +1780,30 @@ async function renderSettingsOrdersTab(box) {
     }
 
     listEl.innerHTML = filtered
-      .map(
-        (o) => {
-          const wh = o.warehouse === "borisov" ? "borisov" : "minsk";
-          return `
+      .map((o) => {
+        const wh = o.warehouse === "borisov" ? "borisov" : "minsk";
+        const isCrypto = o.payment_method === "usdt_ton";
+        const usdtAmt = o.usdt_amount != null ? Number(o.usdt_amount).toFixed(2) : calcUsdtFromCents(o.total);
+        const canPayNow = isCrypto && o.status === "new" && o.payment_status === "unpaid" && cfg.usdt_ton_wallet;
+        return `
       <div class="order-card">
         <div class="order-head">
           <b>№${o.id} · ${fmtDate(o.created_at)}</b>
           <span class="status-pill status-${esc(o.status)}">${T("st_" + o.status)}</span>
         </div>
-        <div style="margin-bottom:6px">
+        <div style="display:flex;flex-wrap:wrap;gap:5px;margin-bottom:6px">
           <span class="wh-pill ${wh}">📍 ${esc(cityTitle(wh))}</span>
+          ${
+            isCrypto
+              ? `<span class="wh-pill borisov">💎 ${usdtAmt} USDT (TON) · ${
+                  o.payment_status === "paid_confirmed"
+                    ? "✅ Оплачен"
+                    : o.payment_status === "paid_reported"
+                    ? "⏳ На проверке"
+                    : "Ожидает оплаты"
+                }</span>`
+              : `<span class="wh-pill">💵 Наличные</span>`
+          }
         </div>
         <div class="order-items">
           ${(o.items || []).map((i) => `<div>• ${esc(i.name)} × ${i.qty} — <b>${money(i.price * i.qty)}</b></div>`).join("")}
@@ -1379,11 +1812,30 @@ async function renderSettingsOrdersTab(box) {
           <span>${o.delivery_type === "pickup" ? T("pickup") : T("delivery")}</span>
           <span>${money(o.total)}</span>
         </div>
+        ${
+          canPayNow
+            ? `<button class="primary" style="margin-top:8px" data-pay-ord="${o.id}" type="button">💎 Реквизиты оплаты (${usdtAmt} USDT)</button>`
+            : ""
+        }
         <button class="secondary" style="width:100%;margin-top:8px" data-reorder="${o.id}" type="button">${T("repeat_order")}</button>
       </div>`;
-        },
-      )
+      })
       .join("");
+
+    listEl.querySelectorAll("[data-pay-ord]").forEach((btn) => {
+      btn.onclick = () => {
+        const ord = cachedMyOrders.find((x) => x.id === Number(btn.dataset.payOrd));
+        if (!ord) return;
+        renderDone({
+          order_id: ord.id,
+          warehouse: ord.warehouse,
+          payment_method: "usdt_ton",
+          usdt_amount: ord.usdt_amount != null ? Number(ord.usdt_amount).toFixed(2) : calcUsdtFromCents(ord.total),
+          usdt_ton_wallet: cfg.usdt_ton_wallet,
+          total: money(ord.total),
+        });
+      };
+    });
 
     listEl.querySelectorAll("[data-reorder]").forEach((btn) => {
       btn.onclick = () => {
@@ -1406,6 +1858,7 @@ async function renderSettingsOrdersTab(box) {
         if (addedAny > 0) {
           saveCart();
           updateCartIndicators();
+          playSfx("add");
           showToast(T("repeated_ok"));
           renderCart();
         } else {
@@ -1457,7 +1910,7 @@ function openBridePickerModal(onPicked = null) {
   });
 }
 
-// ---- Settings Tab 2: Style, Performance, Saved Contacts, Language & Admin ----
+// ---- Settings Tab: Warehouse Switcher, Sound FX, Bride Style, Performance & Contacts ----
 function renderSettingsStyleTab(box, curBride) {
   const curBrideName = uLang === "en" ? curBride.title_en : curBride.title_ru;
   const curFxLabel = uLang === "en" ? curBride.fx_label_en : curBride.fx_label_ru;
@@ -1478,10 +1931,19 @@ function renderSettingsStyleTab(box, curBride) {
     }
 
     <div class="panel">
+      <h2>
+        <span>📍 ${esc(T("wh_settings_title"))}</span>
+        <span class="wh-pill ${activeWarehouse}">${esc(cityTitle())}</span>
+      </h2>
+      <div style="font-size:12px;color:var(--ink-soft)">${esc(T("wh_settings_hint"))}</div>
+      ${buildWarehouseCardsHtml()}
+    </div>
+
+    <div class="panel">
       <h2><span>${T("change_style")}</span></h2>
       <div style="display:flex;align-items:center;gap:12px;margin-bottom:10px">
         <div class="bride-avatar" style="--b-grad:${curBride.grad}">${curBride.icon}</div>
-        <div style="flex:1">
+        <div style="flex:1;min-width:0">
           <div style="font-weight:900">${esc(curBrideName)}</div>
           <div style="font-size:12px;color:var(--ink-soft)">${esc(curFxLabel)}</div>
         </div>
@@ -1490,7 +1952,18 @@ function renderSettingsStyleTab(box, curBride) {
     </div>
 
     <div class="panel">
-      <label style="margin-top:0">⚡ ${T("perf_label")}</label>
+      <label style="margin-top:0">🔊 ${T("sound_label")}</label>
+      <div class="seg">
+        <button data-snd="0" class="${!soundEnabled ? "active" : ""}" type="button">${T("sound_off")}</button>
+        <button data-snd="1" class="${soundEnabled ? "active" : ""}" type="button">${T("sound_on")}</button>
+      </div>
+      ${
+        soundEnabled
+          ? `<button id="previewVoiceBtn" class="secondary" style="width:100%;margin-top:8px;font-size:12.5px" type="button">${T("sound_preview")} (${esc(curBride.name_ru)})</button>`
+          : `<div style="margin-top:6px;font-size:11.5px;color:var(--ink-soft)">Включите звук, чтобы слышать индивидуальные эффекты и голосовую фразу «Спасибо за заказик!» от выбранной невесты ✿</div>`
+      }
+
+      <label>⚡ ${T("perf_label")}</label>
       <div class="seg">
         <button data-pm="auto" class="${perfMode === "auto" ? "active" : ""}" type="button">${T("perf_auto")}</button>
         <button data-pm="full" class="${perfMode === "full" ? "active" : ""}" type="button">${T("perf_full")}</button>
@@ -1524,7 +1997,39 @@ function renderSettingsStyleTab(box, curBride) {
   const admBtnEl = $("#goAdminBtn");
   if (admBtnEl) admBtnEl.onclick = openAdminPanel;
 
+  box.querySelectorAll("[data-pick-wh]").forEach((btn) => {
+    btn.onclick = (e) => {
+      spawnTapFX(e.clientX, e.clientY);
+      switchCustomerWarehouse(btn.dataset.pickWh);
+    };
+  });
+
   $("#changeBrideBtn").onclick = () => openBridePickerModal(() => renderSettingsShell());
+
+  box.querySelectorAll("[data-snd]").forEach((btn) => {
+    btn.onclick = () => {
+      soundEnabled = btn.dataset.snd === "1";
+      localStorage.setItem("nakano_sound", soundEnabled ? "1" : "0");
+      haptic("medium");
+      if (soundEnabled) {
+        ensureAudioCtx();
+        preloadBrideVoice(activeBride);
+        playSfx("theme");
+        showToast(`🔊 Озвучка (${curBride.name_ru}) включена!`);
+      } else {
+        showToast("🔇 Звук выключен");
+      }
+      renderSettingsShell();
+    };
+  });
+
+  const prevBtn = $("#previewVoiceBtn");
+  if (prevBtn) {
+    prevBtn.onclick = () => {
+      haptic();
+      playBrideThanksVoice(activeBride);
+    };
+  }
 
   box.querySelectorAll("[data-pm]").forEach((btn) => {
     btn.onclick = () => {
@@ -1532,6 +2037,7 @@ function renderSettingsStyleTab(box, curBride) {
       localStorage.setItem("nakano_perf", perfMode);
       rebuildBrideStage();
       haptic();
+      playSfx("tap");
       renderSettingsShell();
     };
   });
@@ -1542,6 +2048,7 @@ function renderSettingsStyleTab(box, curBride) {
       localStorage.setItem("shop_lang", uLang);
       updateHeaderUI();
       haptic();
+      playSfx("tap");
       renderSettingsShell();
       try {
         if (tg?.initData || IS_DEMO) await api("/lang", { method: "POST", body: JSON.stringify({ lang: uLang }) });
@@ -1554,12 +2061,13 @@ function renderSettingsStyleTab(box, curBride) {
     checkout.address = $("#prefAddr").value.trim();
     localStorage.setItem("vshop_phone", checkout.phone);
     localStorage.setItem("vshop_address", checkout.address);
+    playSfx("add");
     showToast(T("contacts_saved"));
   };
 }
 
 // ==========================================================================
-// CUSTOMER CART & CHECKOUT (Top-Right Cart Icon & Bottom Cart Bar)
+// CUSTOMER CART & CHECKOUT (Cash OR Telegram Crypto Wallet USDT on TON)
 // ==========================================================================
 function renderCart() {
   currentView = "cart";
@@ -1568,6 +2076,8 @@ function renderCart() {
   setBackHandler(backToCatalog);
   updateHeaderUI();
   window.scrollTo(0, 0);
+
+  if (soundEnabled) preloadBrideVoice(activeBride);
 
   const entries = Object.entries(cart)
     .map(([id, q]) => ({ p: prodMap.get(Number(id)), q }))
@@ -1586,6 +2096,9 @@ function renderCart() {
 
   const sub = subtotal();
   const fee = deliveryFee(sub);
+  const tot = sub + fee;
+  const estUsdt = calcUsdtFromCents(tot);
+
   let freeHintHtml = "";
   if (checkout.delivery_type === "delivery" && cfg.free_delivery_from > 0) {
     const diff = cfg.free_delivery_from - sub;
@@ -1597,12 +2110,9 @@ function renderCart() {
   const curPickupAddr = pickupAddressFor(activeWarehouse);
   view.innerHTML = `
     <div class="panel">
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
-        <span style="font-size:13px;font-weight:800;color:var(--ink-soft)">🏙 ${T("order_wh")}:</span>
-        <div class="city-seg" style="flex:0 0 auto">
-          <button class="city-pill ${activeWarehouse === "minsk" ? "active" : ""}" data-cart-wh="minsk" type="button">📍 ${T("city_minsk")}</button>
-          <button class="city-pill ${activeWarehouse === "borisov" ? "active" : ""}" data-cart-wh="borisov" type="button">📍 ${T("city_borisov")}</button>
-        </div>
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;gap:8px">
+        <span class="wh-pill ${activeWarehouse}">📍 ${T("order_wh")}: ${esc(cityTitle())}</span>
+        <button id="cartWhSettingsLink" type="button" style="border:0;background:none;color:var(--accent);font-size:12px;font-weight:800;padding:0">${esc(T("wh_change_in_settings"))}</button>
       </div>
       <h2>
         <span>🛒 ${T("cart")} (${cartCount()})</span>
@@ -1614,7 +2124,7 @@ function renderCart() {
         <div class="row">
           <div style="min-width:0;flex:1">
             <div class="line" style="color:${toneOf(p.category_id)}">${esc(catName(p.category_id))}</div>
-            <div class="name">${esc(p.name)}</div>
+            <div class="name" style="font-weight:800;font-size:13.5px">${esc(p.name)}</div>
             <div class="desc">${money(p.price)} × ${q} = <b>${money(p.price * q)}</b></div>
           </div>
           <div class="qty">
@@ -1639,6 +2149,22 @@ function renderCart() {
           : ""
       }
       ${freeHintHtml}
+
+      <label>${T("pay_method")}</label>
+      <div class="seg">
+        <button data-pmeth="cash" class="${checkout.payment_method === "cash" ? "active" : ""}" type="button">${T("pay_cash")}</button>
+        <button data-pmeth="usdt_ton" class="${checkout.payment_method === "usdt_ton" ? "active" : ""}" type="button">${T("pay_crypto")}</button>
+      </div>
+      ${
+        checkout.payment_method === "usdt_ton"
+          ? `<div class="crypto-box">
+              <div style="font-weight:900;font-size:13.5px">💎 Оплата на криптокошелёк Telegram (@wallet)</div>
+              <div style="font-size:12.5px;margin-top:3px">К зачислению: <b>${estUsdt} USDT</b> · Сеть: <b>TON</b></div>
+              <div class="crypto-warn">⚠️ Комиссия сети TON оплачивается на стороне покупателя — на счёт магазина должно прийти ровно <b>${estUsdt} USDT</b>. Реквизиты появятся сразу после нажатия «Оформить заказ».</div>
+            </div>`
+          : ""
+      }
+
       <label>${T("phone")}</label>
       <input id="phone" type="tel" inputmode="tel" value="${esc(checkout.phone)}" placeholder="+375 29 123-45-67">
       ${
@@ -1657,8 +2183,15 @@ function renderCart() {
           ? `<div class="sum"><span>${T("fee")}</span><span>${fee ? money(fee) : T("free")}</span></div>`
           : ""
       }
-      <div class="sum total"><span>${T("total")}</span><span>${money(sub + fee)}</span></div>
-      <p style="margin:6px 0 0;font-size:12.5px;color:var(--ink-soft)">💵 ${T("pay_note")}</p>
+      <div class="sum total">
+        <span>${T("total")}</span>
+        <span>${money(tot)}${checkout.payment_method === "usdt_ton" ? ` · ${estUsdt} USDT` : ""}</span>
+      </div>
+      <p style="margin:6px 0 0;font-size:12.5px;color:var(--ink-soft)">${
+        checkout.payment_method === "usdt_ton"
+          ? "💎 USDT по сети TON (комиссия сети на стороне покупателя)"
+          : "💵 " + T("pay_note")
+      }</p>
       <div id="err" class="err"></div>
       <button id="placeBtn" class="primary" style="margin-top:10px;padding:14px" type="button">${T("place")}</button>
       <button class="link" id="backBtn" type="button">${T("back")}</button>
@@ -1671,17 +2204,23 @@ function renderCart() {
     }
   };
 
+  $("#cartWhSettingsLink").onclick = () => {
+    syncFields();
+    openSettingsView("style");
+  };
+
   $("#clearCartBtn").onclick = () => {
     cart = {};
     saveCart();
+    playSfx("remove");
     updateCartIndicators();
     renderCart();
   };
 
-  view.querySelectorAll("[data-cart-wh]").forEach((b) => (b.onclick = () => { syncFields(); switchCustomerWarehouse(b.dataset.cartWh); }));
   view.querySelectorAll("[data-cp]").forEach((b) => (b.onclick = () => { syncFields(); setQty(b.dataset.cp, 1); renderCart(); }));
   view.querySelectorAll("[data-cm]").forEach((b) => (b.onclick = () => { syncFields(); setQty(b.dataset.cm, -1); renderCart(); }));
-  view.querySelectorAll("[data-d]").forEach((b) => (b.onclick = () => { syncFields(); checkout.delivery_type = b.dataset.d; renderCart(); }));
+  view.querySelectorAll("[data-d]").forEach((b) => (b.onclick = () => { syncFields(); playSfx("tap"); checkout.delivery_type = b.dataset.d; renderCart(); }));
+  view.querySelectorAll("[data-pmeth]").forEach((b) => (b.onclick = () => { syncFields(); playSfx("tap"); checkout.payment_method = b.dataset.pmeth; renderCart(); }));
   $("#backBtn").onclick = backToCatalog;
 
   $("#placeBtn").onclick = async () => {
@@ -1696,6 +2235,16 @@ function renderCart() {
       err.textContent = T("err_addr");
       return;
     }
+    if (checkout.payment_method === "usdt_ton" && !cfg.usdt_ton_wallet && !IS_DEMO) {
+      err.textContent = "Кошелёк USDT (TON) ещё не указан администратором в настройках магазина. Выберите оплату наличными или свяжитесь с поддержкой.";
+      return;
+    }
+
+    // Unlock WebAudio synchronously inside the tap gesture and play Bride's "Спасибо за заказик!"
+    if (soundEnabled) {
+      ensureAudioCtx();
+      playBrideThanksVoice(activeBride);
+    }
 
     $("#placeBtn").disabled = true;
     try {
@@ -1704,6 +2253,7 @@ function renderCart() {
         body: JSON.stringify({
           ...checkout,
           warehouse: activeWarehouse,
+          payment_method: checkout.payment_method,
           items: Object.entries(cart).map(([id, qty]) => ({ id: Number(id), qty })),
         }),
       });
@@ -1714,7 +2264,12 @@ function renderCart() {
       updateCartIndicators();
       await refreshCatalog();
       try { tg?.HapticFeedback?.notificationOccurred("success"); } catch (_) {}
-      renderDone(res);
+      renderDone({
+        ...res,
+        payment_method: res.payment_method || checkout.payment_method,
+        usdt_amount: res.usdt_amount || (checkout.payment_method === "usdt_ton" ? estUsdt : null),
+        usdt_ton_wallet: res.usdt_ton_wallet || cfg.usdt_ton_wallet,
+      });
     } catch (e) {
       err.textContent = e.message;
       $("#placeBtn").disabled = false;
@@ -1729,17 +2284,81 @@ function renderDone(res) {
   catalogControls.classList.add("hidden");
   cartBar.classList.add("hidden");
   updateHeaderUI();
+
+  const isCrypto = res.payment_method === "usdt_ton" && res.usdt_ton_wallet;
+  const usdtAmt = res.usdt_amount || "0.00";
+  const walletAddr = res.usdt_ton_wallet || "";
+  const city = cityTitle(res.warehouse || activeWarehouse);
+
   view.innerHTML = `
-    <div class="center">
-      <div class="big">💌</div>
+    <div class="center" style="padding-top:22px">
+      <div class="big">${isCrypto ? "💎" : "💌"}</div>
       <h2>${T("done_title")}</h2>
-      <div class="bubble">${T("done_text", { id: res.order_id, total: res.total })}</div>
-      <div style="max-width:280px;margin:0 auto;display:flex;flex-direction:column;gap:8px">
-        <button class="primary" id="openMyOrdBtn" type="button">${T("open_orders")}</button>
+      <div class="bubble">${T("done_text", { id: res.order_id, city, total: res.total })}</div>
+
+      ${
+        isCrypto
+          ? `<div class="crypto-box" style="max-width:380px;margin:0 auto 14px">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:6px">
+                <b style="font-size:14px">💎 Оплата USDT (сеть TON)</b>
+                <span class="wh-pill borisov">Telegram @wallet</span>
+              </div>
+
+              <div style="margin-top:8px;font-size:12.5px">Сумма к зачислению (без учёта комиссии сети):</div>
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:4px">
+                <b style="font-size:20px;color:#0b6694">${esc(usdtAmt)} USDT</b>
+                <button id="copyUsdtAmtBtn" class="secondary" style="padding:5px 10px;font-size:12px" type="button">📋 Сумма</button>
+              </div>
+
+              <div style="margin-top:8px;font-size:12px">TON-адрес получателя (USDT · сеть TON):</div>
+              <div class="crypto-addr">${esc(walletAddr)}</div>
+              <div style="display:flex;gap:6px;margin-top:6px">
+                <button id="copyWalletBtn" class="secondary" style="flex:1;padding:8px;font-size:12.5px" type="button">📋 Скопировать адрес</button>
+                <button id="openTgWalletBtn" class="secondary" style="flex:1;padding:8px;font-size:12.5px" type="button">💎 Открыть @wallet</button>
+              </div>
+
+              <div class="crypto-warn">
+                ⚠️ Отправляйте <b>только USDT в сети TON</b>. Комиссия сети оплачивается покупателем — убедитесь, что получателю придёт ровно <b>${esc(usdtAmt)} USDT</b>. В комментарии к переводу можно указать: <b>Order #${res.order_id}</b>
+              </div>
+
+              <button id="iPaidBtn" class="primary" style="margin-top:10px" type="button">✅ Я перевёл ${esc(usdtAmt)} USDT</button>
+            </div>`
+          : ""
+      }
+
+      <div style="max-width:300px;margin:0 auto;display:flex;flex-direction:column;gap:8px">
+        <button class="${isCrypto ? "secondary" : "primary"}" id="openMyOrdBtn" type="button">${T("open_orders")}</button>
         <button class="secondary" id="toShopBtn" type="button">${T("to_shop")}</button>
         ${tg?.initData ? `<button class="link" id="closeTgBtn" type="button">${T("close")}</button>` : ""}
       </div>
     </div>`;
+
+  if (isCrypto) {
+    $("#copyUsdtAmtBtn").onclick = () => copyText(usdtAmt, `Сумма ${usdtAmt} USDT скопирована`);
+    $("#copyWalletBtn").onclick = () => copyText(walletAddr, "TON-адрес скопирован 📋");
+    $("#openTgWalletBtn").onclick = () => {
+      try {
+        if (tg?.openTelegramLink) tg.openTelegramLink("https://t.me/wallet");
+        else window.open("https://t.me/wallet", "_blank");
+      } catch (_) {
+        window.open("https://t.me/wallet", "_blank");
+      }
+    };
+    const paidBtn = $("#iPaidBtn");
+    paidBtn.onclick = async () => {
+      paidBtn.disabled = true;
+      try {
+        await api("/order-paid", { method: "POST", body: JSON.stringify({ order_id: res.order_id }) });
+        paidBtn.textContent = "✅ Оплата отмечена! Проверим поступление";
+        playSfx("theme");
+        showToast("Администратор получил уведомление об оплате 💎");
+      } catch (e) {
+        paidBtn.disabled = false;
+        showToast(e.message);
+      }
+    };
+  }
+
   $("#openMyOrdBtn").onclick = () => openSettingsView("orders");
   $("#toShopBtn").onclick = backToCatalog;
   const cl = $("#closeTgBtn");
@@ -1771,9 +2390,8 @@ function renderAge() {
 }
 
 // ==========================================================================
-// BUILT-IN ADMIN PANEL (Accessible from Settings or ?admin=1)
+// BUILT-IN ADMIN PANEL (Order Status Buttons Live Strictly Here!)
 // ==========================================================================
-
 async function openAdminPanel() {
   currentView = "admin";
   catalogControls.classList.add("hidden");
@@ -1785,6 +2403,7 @@ async function openAdminPanel() {
   try {
     const boot = await api("/admin/bootstrap");
     cfg = boot.settings;
+    adm.hasNotifyBot = Boolean(boot.has_notify_bot);
     adm.categories = boot.categories;
     adm.products = boot.products;
     adm.newOrdersMinsk = boot.new_orders_minsk ?? 0;
@@ -1840,7 +2459,7 @@ async function renderAdminOrders(box) {
   box.innerHTML = `
     <div class="panel">
       <div class="seg" style="margin-bottom:6px">
-        <button data-owh="all" class="${adm.orderWarehouse === "all" ? "active" : ""}" type="button">Все склады</button>
+        <button data-owh="all" class="${adm.orderWarehouse === "all" ? "active" : ""}" type="button">Все</button>
         <button data-owh="minsk" class="${adm.orderWarehouse === "minsk" ? "active" : ""}" type="button">📍 Минск${adm.newOrdersMinsk ? ` (${adm.newOrdersMinsk})` : ""}</button>
         <button data-owh="borisov" class="${adm.orderWarehouse === "borisov" ? "active" : ""}" type="button">📍 Борисов${adm.newOrdersBorisov ? ` (${adm.newOrdersBorisov})` : ""}</button>
       </div>
@@ -1888,14 +2507,27 @@ async function renderAdminOrders(box) {
         const tgLink = o.username ? `<a href="https://t.me/${esc(o.username)}" target="_blank">@${esc(o.username)}</a>` : "";
         const wh = o.warehouse === "borisov" ? "borisov" : "minsk";
         const whLabel = wh === "borisov" ? "Борисов" : "Минск";
+        const isCrypto = o.payment_method === "usdt_ton";
+        const usdtStr = isCrypto ? `${Number(o.usdt_amount || 0).toFixed(2)} USDT (TON)` : "";
+        const payBadge = isCrypto
+          ? `<span class="wh-pill borisov">💎 ${usdtStr} · ${
+              o.payment_status === "paid_confirmed"
+                ? "✅ Проверен"
+                : o.payment_status === "paid_reported"
+                ? "💠 Клиент нажал «Оплатил»"
+                : "⏳ Ждёт перевода"
+            }</span>`
+          : `<span class="wh-pill">💵 Наличные</span>`;
+
         return `
         <div class="order-card">
           <div class="order-head">
             <b>Заказ №${o.id} · ${fmtDate(o.created_at)}</b>
             <span class="status-pill status-${esc(o.status)}">${statusName[o.status] || o.status}</span>
           </div>
-          <div style="margin-bottom:6px">
+          <div style="display:flex;flex-wrap:wrap;gap:5px;margin-bottom:6px">
             <span class="wh-pill ${wh}">📍 Склад: ${whLabel}</span>
+            ${payBadge}
           </div>
           <div class="order-meta">
             <div>👤 <b>${esc(o.name || "Клиент")}</b> ${tgLink}</div>
@@ -1905,9 +2537,9 @@ async function renderAdminOrders(box) {
           </div>
           <div class="order-items">
             ${(o.items || []).map((i) => `<div>• ${esc(i.name)} × ${i.qty} = <b>${money(i.price * i.qty)}</b></div>`).join("")}
-            <div style="margin-top:6px;padding-top:6px;border-top:1px dashed var(--line);display:flex;justify-content:space-between">
+            <div style="margin-top:6px;padding-top:6px;border-top:1px dashed var(--line);display:flex;justify-content:space-between;flex-wrap:wrap;gap:4px">
               <span>Доставка: ${money(o.delivery_fee)}</span>
-              <b>Итого: ${money(o.total)}</b>
+              <b>Итого: ${money(o.total)}${isCrypto ? ` (${usdtStr})` : ""}</b>
             </div>
           </div>
           ${
@@ -1956,13 +2588,15 @@ async function exportOrdersCsv() {
     const { orders } = await api("/admin/orders-export");
     if (!orders.length) return showToast("Заказов пока нет");
     const qCsv = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
-    const header = ["№", "Дата", "Склад", "Статус", "Имя", "Username", "Телефон", "Получение", "Адрес", "Товары", "Сумма", "Доставка", "Итого", "Комментарий"].join(";");
+    const header = ["№", "Дата", "Склад", "Статус", "Оплата", "USDT", "Имя", "Username", "Телефон", "Получение", "Адрес", "Товары", "Сумма", "Доставка", "Итого", "Комментарий"].join(";");
     const lines = orders.map((o) =>
       [
         o.id,
         qCsv(fmtDate(o.created_at)),
         o.warehouse === "borisov" ? "Борисов" : "Минск",
         o.status,
+        o.payment_method === "usdt_ton" ? "USDT_TON" : "Наличные",
+        o.usdt_amount != null ? Number(o.usdt_amount).toFixed(2) : "",
         qCsv(o.name),
         qCsv(o.username || ""),
         qCsv(o.phone),
@@ -1988,6 +2622,7 @@ async function exportOrdersCsv() {
   }
 }
 
+// Fixed framing for Borisov counter in both top filter bar AND per-product stock cards!
 function renderAdminProducts(box) {
   const sumMinsk = adm.products.reduce((s, p) => s + Number(p.stock_minsk ?? 0), 0);
   const sumBorisov = adm.products.reduce((s, p) => s + Number(p.stock_borisov ?? 0), 0);
@@ -2004,7 +2639,7 @@ function renderAdminProducts(box) {
   box.innerHTML = `
     <div class="panel">
       <div class="seg" style="margin-bottom:8px">
-        <button data-pwh="all" class="${adm.prodWarehouse === "all" ? "active" : ""}" type="button">Все (${sumTotal} шт.)</button>
+        <button data-pwh="all" class="${adm.prodWarehouse === "all" ? "active" : ""}" type="button">Все (${sumTotal})</button>
         <button data-pwh="minsk" class="${adm.prodWarehouse === "minsk" ? "active" : ""}" type="button">📍 Минск (${sumMinsk})</button>
         <button data-pwh="borisov" class="${adm.prodWarehouse === "borisov" ? "active" : ""}" type="button">📍 Борисов (${sumBorisov})</button>
       </div>
@@ -2012,7 +2647,7 @@ function renderAdminProducts(box) {
         <button id="admAddProd" class="primary" style="flex:1" type="button">➕ Добавить товар</button>
         ${adm.prodCatFilter ? `<button id="admBulkPrice" class="secondary" type="button">💰 Цена линейки</button>` : ""}
       </div>
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+      <div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px">
         <select id="admCatSelect">
           <option value="0">Все линейки (${adm.products.length})</option>
           ${adm.categories
@@ -2059,21 +2694,25 @@ function renderAdminProducts(box) {
                   </div>
                   <div class="adm-wh-strip">
                     <div class="adm-wh-box">
-                      <span class="adm-wh-title">📍 Минск</span>
+                      <div class="adm-wh-head">
+                        <span class="adm-wh-title">📍 Минск</span>
+                        <button class="mini-btn xfer" data-xfer="${p.id}:minsk" title="Перекинуть 1 шт. в Борисов" type="button" ${m === 0 ? "disabled" : ""}>→Б</button>
+                      </div>
                       <div class="adm-wh-btns">
-                        <button class="mini-btn" data-sdelta="${p.id}:minsk:-1" title="-1 Минск" type="button">−</button>
+                        <button class="mini-btn" data-sdelta="${p.id}:minsk:-1" type="button">−</button>
                         <b>${m}</b>
-                        <button class="mini-btn" data-sdelta="${p.id}:minsk:1" title="+1 Минск" type="button">+</button>
-                        <button class="mini-btn xfer" data-xfer="${p.id}:minsk" title="Перекинуть 1 шт. из Минска в Борисов" type="button" ${m === 0 ? "disabled" : ""}>→Б</button>
+                        <button class="mini-btn" data-sdelta="${p.id}:minsk:1" type="button">+</button>
                       </div>
                     </div>
                     <div class="adm-wh-box">
-                      <span class="adm-wh-title">📍 Борисов</span>
+                      <div class="adm-wh-head">
+                        <span class="adm-wh-title">📍 Борисов</span>
+                        <button class="mini-btn xfer" data-xfer="${p.id}:borisov" title="Перекинуть 1 шт. в Минск" type="button" ${b === 0 ? "disabled" : ""}>←М</button>
+                      </div>
                       <div class="adm-wh-btns">
-                        <button class="mini-btn xfer" data-xfer="${p.id}:borisov" title="Перекинуть 1 шт. из Борисова в Минск" type="button" ${b === 0 ? "disabled" : ""}>←М</button>
-                        <button class="mini-btn" data-sdelta="${p.id}:borisov:-1" title="-1 Борисов" type="button">−</button>
+                        <button class="mini-btn" data-sdelta="${p.id}:borisov:-1" type="button">−</button>
                         <b>${b}</b>
-                        <button class="mini-btn" data-sdelta="${p.id}:borisov:1" title="+1 Борисов" type="button">+</button>
+                        <button class="mini-btn" data-sdelta="${p.id}:borisov:1" type="button">+</button>
                       </div>
                     </div>
                   </div>
@@ -2298,6 +2937,7 @@ function renderAdminCategories(box) {
   box.innerHTML = `
     <div class="panel">
       <h2><span>🗂 Линейки товаров</span></h2>
+      <p style="margin:0 0 8px;font-size:12px;color:var(--ink-soft)">Назовите категорию «Картриджи» или «Расходники», чтобы она автоматически попадала во вкладку «Расходники», остальные — во вкладку «Жидкость».</p>
       <div style="display:flex;gap:8px;margin-bottom:10px">
         <input id="newCatInp" placeholder="Название новой линейки…">
         <button id="addCatBtn" class="primary" style="width:auto;white-space:nowrap" type="button">➕ Создать</button>
@@ -2308,11 +2948,12 @@ function renderAdminCategories(box) {
           : adm.categories
               .map((c) => {
                 const count = adm.products.filter((p) => p.category_id === c.id).length;
+                const tag = isConsumableCategoryName(c.name) ? "🔌 Расходники" : "💧 Жидкость";
                 return `
                 <div class="row">
                   <div>
-                    <div class="name">${esc(c.name)}</div>
-                    <div class="desc">${count} поз.</div>
+                    <div class="name" style="font-weight:800">${esc(c.name)}</div>
+                    <div class="desc">${count} поз. · ${tag}</div>
                   </div>
                   <div style="display:flex;gap:6px">
                     <button class="icon-btn" data-cedit="${c.id}" type="button">✏️</button>
@@ -2477,7 +3118,7 @@ async function renderAdminStats(box) {
 function renderAdminSettings(box) {
   box.innerHTML = `
     <div class="panel">
-      <h2><span>⚙️ Настройки магазина</span></h2>
+      <h2><span>⚙️ Основные настройки</span></h2>
       <label>Название магазина</label>
       <input id="stShopName" value="${esc(cfg.shop_name)}">
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
@@ -2492,7 +3133,34 @@ function renderAdminSettings(box) {
         <div><label>Доставка (${esc(cfg.currency)})</label><input id="stDelFee" type="number" step="0.01" value="${(cfg.delivery_fee / 100).toFixed(2).replace(/\.00$/, "")}"></div>
         <div><label>Бесплатно от (${esc(cfg.currency)})</label><input id="stFreeFrom" type="number" step="0.01" value="${(cfg.free_delivery_from / 100).toFixed(2).replace(/\.00$/, "")}"></div>
       </div>
-      <button id="saveSettingsBtn" class="primary" style="margin-top:12px" type="button">💾 Сохранить настройки</button>
+
+      <h3 style="margin-top:16px">💎 Оплата USDT (сеть TON) на Telegram @wallet</h3>
+      <p style="margin:2px 0 6px;font-size:12px;color:var(--ink-soft)">Откройте <b>@wallet</b> в Telegram → Пополнить → TON / USDT (TON) и вставьте ваш TON-адрес (начинается с <code>UQ…</code> или <code>EQ…</code>). Комиссия сети оплачивается покупателем.</p>
+      <label>Ваш TON-адрес из Telegram @wallet</label>
+      <input id="stUsdtWallet" value="${esc(cfg.usdt_ton_wallet || "")}" placeholder="UQ...">
+      <label>Курс ${esc(cfg.currency)} за 1 USDT (для автопересчёта цены)</label>
+      <input id="stUsdtRate" type="number" step="0.01" value="${cfg.usdt_byn_rate || 3.3}" placeholder="3.30">
+
+      <h3 style="margin-top:16px">🔔 Отдельный бот для уведомлений о заказах</h3>
+      <p style="margin:2px 0 6px;font-size:12px;color:var(--ink-soft)">
+        Статус: ${
+          adm.hasNotifyBot
+            ? `<b style="color:var(--ok)">🟢 Подключён ${cfg.notify_bot_username ? "@" + esc(cfg.notify_bot_username) : "отдельный бот"}</b>`
+            : `<b>⚪ Пока приходят в основной бот @NakanoCloudbot</b>`
+        }<br>
+        Чтобы не засорять личку с основным ботом: создайте нового бота в <b>@BotFather</b> (<code>/newbot</code>), нажмите в нём <code>/start</code> с обоих админ-аккаунтов и вставьте его токен ниже:
+      </p>
+      <input id="stNotifyToken" type="password" autocomplete="off" placeholder="${adm.hasNotifyBot ? "Токен сохранён (введите новый для замены)" : "123456789:AAH..."}">
+      ${
+        adm.hasNotifyBot
+          ? `<div style="display:flex;gap:8px;margin-top:8px">
+              <button id="testNotifyBotBtn" class="secondary" style="flex:1" type="button">🔔 Тест уведомления</button>
+              <button id="clearNotifyBotBtn" class="danger-btn" type="button">Отключить</button>
+            </div>`
+          : ""
+      }
+
+      <button id="saveSettingsBtn" class="primary" style="margin-top:14px" type="button">💾 Сохранить все настройки</button>
     </div>
 
     <div class="panel">
@@ -2507,6 +3175,7 @@ function renderAdminSettings(box) {
     </div>`;
 
   $("#saveSettingsBtn").onclick = async () => {
+    const notifyVal = $("#stNotifyToken").value.trim();
     const payload = {
       shop_name: $("#stShopName").value.trim(),
       currency: $("#stCurrency").value.trim() || "BYN",
@@ -2515,12 +3184,50 @@ function renderAdminSettings(box) {
       pickup_address_borisov: $("#stPickupBorisov").value.trim(),
       delivery_fee: String(Math.max(0, Math.round(Number($("#stDelFee").value.replace(",", ".")) * 100))),
       free_delivery_from: String(Math.max(0, Math.round(Number($("#stFreeFrom").value.replace(",", ".")) * 100))),
+      usdt_ton_wallet: $("#stUsdtWallet").value.trim(),
+      usdt_byn_rate: String(Math.max(0.01, Number($("#stUsdtRate").value.replace(",", ".")) || 3.3)),
     };
-    const res = await api("/admin/settings", { method: "POST", body: JSON.stringify(payload) });
-    cfg = res.settings;
-    updateHeaderUI();
-    showToast("Настройки сохранены ✨");
+    if (notifyVal) payload.notify_bot_token = notifyVal;
+
+    try {
+      const res = await api("/admin/settings", { method: "POST", body: JSON.stringify(payload) });
+      cfg = res.settings;
+      if (res.has_notify_bot !== undefined) adm.hasNotifyBot = Boolean(res.has_notify_bot);
+      updateHeaderUI();
+      showToast("Настройки сохранены ✨");
+      renderAdminSettings(box);
+    } catch (e) {
+      showToast(e.message);
+    }
   };
+
+  const testBtn = $("#testNotifyBotBtn");
+  if (testBtn) {
+    testBtn.onclick = async () => {
+      try {
+        await api("/admin/test-notify", { method: "POST", body: "{}" });
+        showToast("Тестовое сообщение отправлено! 🔔");
+      } catch (e) {
+        showToast(e.message);
+      }
+    };
+  }
+
+  const clearBtn = $("#clearNotifyBotBtn");
+  if (clearBtn) {
+    clearBtn.onclick = async () => {
+      if (!confirm("Вернуть отправку уведомлений в основной бот @NakanoCloudbot?")) return;
+      try {
+        const res = await api("/admin/settings", { method: "POST", body: JSON.stringify({ notify_bot_token: "CLEAR" }) });
+        cfg = res.settings;
+        adm.hasNotifyBot = false;
+        showToast("Отдельный бот отключён");
+        renderAdminSettings(box);
+      } catch (e) {
+        showToast(e.message);
+      }
+    };
+  }
 
   const bcFile = $("#bcPhotoFile");
   bcFile.onchange = async () => {
@@ -2558,31 +3265,49 @@ function renderAdminSettings(box) {
   };
 }
 
-// ---------------- Global Controls & Useful Storefront Extras ----------------
-if (cityMinskBtn) cityMinskBtn.onclick = () => switchCustomerWarehouse("minsk");
-if (cityBorisovBtn) cityBorisovBtn.onclick = () => switchCustomerWarehouse("borisov");
-
+// ---------------- Global Controls ----------------
 settingsBtn.onclick = () => {
   haptic();
+  playSfx("tap");
   if (currentView === "settings") backToCatalog();
-  else openSettingsView();
+  else openSettingsView("style");
 };
 
 topCartBtn.onclick = () => {
   haptic();
+  playSfx("tap");
   if (currentView === "cart") backToCatalog();
   else renderCart();
 };
 
 cartBtn.onclick = () => {
   haptic();
+  playSfx("tap");
   renderCart();
 };
 
-// Lucky Random Flavour Picker ("🎲") styled after active Bride
+if (favFilterBtn) {
+  favFilterBtn.onclick = () => {
+    if (!onlyFavs && !favs.size) {
+      showToast(T("no_favs"));
+      return;
+    }
+    onlyFavs = !onlyFavs;
+    haptic();
+    playSfx("tap");
+    updateFavToolBtn();
+    renderCatalogGrid();
+  };
+}
+
 luckyBtn.onclick = (e) => {
-  const avail = prods.filter((p) => isAvailInWh(p));
-  const pool = activeCat > 0 ? avail.filter((p) => p.category_id === activeCat) : avail;
+  let pool = prods.filter((p) => isAvailInWh(p));
+  if (mainTab === "liquid") {
+    pool = pool.filter((p) => !isConsumableProduct(p));
+    if (activeLiquidCat > 0) pool = pool.filter((p) => p.category_id === activeLiquidCat);
+  } else if (mainTab === "consumables") {
+    pool = pool.filter((p) => isConsumableProduct(p));
+  }
   if (!pool.length) return;
   const pick = pool[Math.floor(Math.random() * pool.length)];
   const br = BRIDES[activeBride] || BRIDES.nino;
@@ -2591,17 +3316,16 @@ luckyBtn.onclick = (e) => {
   openProductModal(pick.id, br.pick_ru);
 };
 
-// Quick Sort Toggle ("⇅")
 sortBtn.onclick = () => {
   sortMode = (sortMode + 1) % 4;
   sortBtn.classList.toggle("active", sortMode !== 0);
   const labels = ["sort_default", "sort_cheap", "sort_expensive", "sort_stock"];
   haptic();
+  playSfx("tap");
   showToast(T(labels[sortMode]));
   renderCatalogGrid();
 };
 
-// Debounced Search Input (zero typing lag on older keyboards)
 let searchDebounce = null;
 searchInput.oninput = () => {
   searchQuery = searchInput.value;
@@ -2654,7 +3378,7 @@ async function init() {
   }
 
   try {
-    cfg = await api("/config");
+    cfg = { ...cfg, ...(await api("/config")) };
     updateHeaderUI();
 
     if (!IS_DEMO && !tg?.initData) {
@@ -2670,6 +3394,21 @@ async function init() {
     uLang = me.lang || uLang;
     localStorage.setItem("shop_lang", uLang);
     isAdmin = Boolean(me.is_admin);
+
+    // Sync warehouse if chosen via Bot (/start -> wh:minsk|borisov) or URL ?wh=
+    if (URL_WH === "minsk" || URL_WH === "borisov") {
+      activeWarehouse = URL_WH;
+      localStorage.setItem("nakano_wh", activeWarehouse);
+      localStorage.setItem("nakano_wh_chosen", "1");
+      cart = loadCartForWarehouse(activeWarehouse);
+      api("/warehouse", { method: "POST", body: JSON.stringify({ warehouse: activeWarehouse }) }).catch(() => {});
+    } else if (me.warehouse === "minsk" || me.warehouse === "borisov") {
+      activeWarehouse = me.warehouse;
+      localStorage.setItem("nakano_wh", activeWarehouse);
+      localStorage.setItem("nakano_wh_chosen", "1");
+      cart = loadCartForWarehouse(activeWarehouse);
+    }
+
     updateHeaderUI();
 
     if (isAdmin) {
@@ -2687,6 +3426,9 @@ async function init() {
 
     if (START_IN_ADMIN && isAdmin) {
       openAdminPanel();
+    } else if (!localStorage.getItem("nakano_wh_chosen")) {
+      // Ask customer which warehouse they order from if not selected yet
+      renderWarehousePrompt();
     } else {
       renderCatalogView();
     }

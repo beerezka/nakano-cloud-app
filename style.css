@@ -1,7 +1,7 @@
 /* ==========================================================================
    Nakano Cloud — "The Quintessential Quintuplets" (Пять невест)
    Ultra-Smooth 60fps Mobile Engine (Zero blur filters, GPU-only transforms,
-   content-visibility virtualization, and 5 distinct Bride themes & FX)
+   3-column compact product grid, polished Warehouse Cards & Crypto UI)
    ========================================================================== */
 :root {
   --c1: #f25c84;  /* Ichika */
@@ -18,6 +18,8 @@
   --accent: #ff2e7e;
   --accent-2: #8b3dff;
   --accent-soft: #ffe3f0;
+  --surface-soft: #fdf5fa;
+  --grad: linear-gradient(135deg, var(--accent), var(--accent-2));
   --glow: rgba(255, 46, 126, .28);
 
   --ink: #381d40;
@@ -28,7 +30,7 @@
   --line: rgba(175, 115, 165, .2);
   --danger: #e94b77;
   --ok: #26a871;
-  --radius: 20px;
+  --radius: 18px;
   --shadow: 0 4px 14px rgba(170, 90, 145, .12);
 }
 
@@ -46,6 +48,7 @@ body[data-bride="ichika"] {
   --accent: #f05982;
   --accent-2: #f5a623;
   --accent-soft: #ffecf0;
+  --surface-soft: #fff8f5;
   --glow: rgba(240, 89, 130, .26);
   --ink: #42222e;
   --ink-soft: #8c626f;
@@ -64,6 +67,7 @@ body[data-bride="nino"] {
   --accent: #ff2e7e;
   --accent-2: #8b3dff;
   --accent-soft: #ffe3f1;
+  --surface-soft: #fdf4fa;
   --glow: rgba(255, 46, 126, .28);
   --ink: #36193e;
   --ink-soft: #7e5988;
@@ -82,6 +86,7 @@ body[data-bride="miku"] {
   --accent: #2979ff;
   --accent-2: #5c5ce0;
   --accent-soft: #e0eeff;
+  --surface-soft: #f3f8ff;
   --glow: rgba(41, 121, 255, .26);
   --ink: #1b2c47;
   --ink-soft: #5c7191;
@@ -100,6 +105,7 @@ body[data-bride="yotsuba"] {
   --accent: #19b86e;
   --accent-2: #76c824;
   --accent-soft: #dcf9ea;
+  --surface-soft: #f2fcf6;
   --glow: rgba(25, 184, 110, .26);
   --ink: #1a3b2c;
   --ink-soft: #547d69;
@@ -118,6 +124,7 @@ body[data-bride="itsuki"] {
   --accent: #f53b57;
   --accent-2: #ff9f1a;
   --accent-soft: #ffe3e6;
+  --surface-soft: #fff6f5;
   --glow: rgba(245, 59, 87, .27);
   --ink: #421d24;
   --ink-soft: #8a5a62;
@@ -157,7 +164,7 @@ body {
 body.fx-lite .bride-stage,
 body.fx-paused .bride-stage { display: none; }
 
-/* 1. Ichika FX: Soft swaying cinema spotlight rays + rising golden glints */
+/* 1. Ichika FX */
 .fx-spotlight {
   position: absolute; top: -15%; width: 140px; height: 95vh;
   background: linear-gradient(180deg, rgba(255, 200, 115, .24) 0%, rgba(255, 130, 165, .08) 55%, transparent 100%);
@@ -181,7 +188,7 @@ body.fx-paused .bride-stage { display: none; }
   100% { transform: translate3d(18px, -102vh, 0) scale(1.1); opacity: 0; }
 }
 
-/* 2. Nino FX: Gliding & wing-fluttering twin butterflies + dark-rose petals */
+/* 2. Nino FX */
 .fx-butterfly {
   position: absolute; top: -28px; font-size: 16px; opacity: 0;
   will-change: transform, opacity;
@@ -196,7 +203,7 @@ body.fx-paused .bride-stage { display: none; }
   100% { transform: translate3d(18px, 105vh, 0) rotate(12deg) scaleX(.6); opacity: 0; }
 }
 
-/* 3. Miku FX: Expanding headphone acoustic soundwaves + drifting music notes */
+/* 3. Miku FX */
 .fx-wave {
   position: absolute; width: 150px; height: 150px; border-radius: 50%;
   border: 2px solid rgba(41, 121, 255, .24);
@@ -219,7 +226,7 @@ body.fx-paused .bride-stage { display: none; }
   100% { transform: translate3d(-24px, -102vh, 0) rotate(16deg); opacity: 0; }
 }
 
-/* 4. Yotsuba FX: Bouncy tumbling four-leaf clovers */
+/* 4. Yotsuba FX */
 .fx-clover {
   position: absolute; top: -28px; font-size: 16px; opacity: 0;
   will-change: transform, opacity;
@@ -233,7 +240,7 @@ body.fx-paused .bride-stage { display: none; }
   100% { transform: translate3d(-18px, 105vh, 0) rotate(360deg); opacity: 0; }
 }
 
-/* 5. Itsuki FX: Twinkling hair-stars + diagonal shooting star */
+/* 5. Itsuki FX */
 .fx-star {
   position: absolute; font-size: 14px; opacity: .15;
   will-change: transform, opacity;
@@ -287,33 +294,31 @@ body.fx-paused .bride-stage { display: none; }
    ========================================================================== */
 header {
   position: sticky; top: 0; z-index: 15;
-  padding: 8px 12px 6px;
-  background: linear-gradient(180deg, var(--header-bg) 78%, rgba(255, 255, 255, 0));
+  padding: 7px 10px 5px;
+  background: linear-gradient(180deg, var(--header-bg) 82%, rgba(255, 255, 255, 0));
 }
 .hero {
-  position: relative; display: flex; align-items: center; justify-content: space-between; gap: 10px;
-  padding: 11px 12px; margin-bottom: 8px;
+  position: relative; display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  padding: 9px 11px; margin-bottom: 6px;
   border-radius: var(--radius); background: var(--card);
   border: 1.5px solid var(--card-border);
   box-shadow: var(--shadow);
 }
-.hero-center {
-  flex: 1; min-width: 0; text-align: center;
-}
+.hero-center { flex: 1; min-width: 0; text-align: center; }
 .hero h1 {
-  margin: 0; font-size: 21px; font-weight: 900; letter-spacing: .3px; line-height: 1.15;
+  margin: 0; font-size: 20px; font-weight: 900; letter-spacing: .2px; line-height: 1.15;
   background: linear-gradient(90deg, var(--accent), var(--accent-2));
   -webkit-background-clip: text; background-clip: text; color: transparent;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 .tagline {
-  font-size: 11.5px; font-weight: 700; color: var(--ink-soft); margin-top: 2px;
+  font-size: 11px; font-weight: 700; color: var(--ink-soft); margin-top: 1px;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 
 .corner-btn {
   position: relative; flex: none;
-  width: 40px; height: 40px; border-radius: 13px;
+  width: 38px; height: 38px; border-radius: 12px;
   border: 1.5px solid var(--card-border);
   background: var(--accent-soft); color: var(--accent);
   display: inline-flex; align-items: center; justify-content: center;
@@ -327,10 +332,10 @@ header {
 }
 .corner-badge {
   position: absolute; top: -5px; right: -5px;
-  min-width: 19px; height: 19px; padding: 0 5px;
+  min-width: 18px; height: 18px; padding: 0 4px;
   border-radius: 999px; background: linear-gradient(135deg, var(--accent), var(--accent-2));
   color: #fff; border: 2px solid #fff;
-  font-size: 10.5px; font-weight: 900; line-height: 15px; text-align: center;
+  font-size: 10px; font-weight: 900; line-height: 14px; text-align: center;
 }
 .corner-dot {
   position: absolute; top: -3px; right: -3px;
@@ -338,113 +343,161 @@ header {
   background: var(--danger); border: 2px solid #fff;
 }
 
-/* ---------- Search, Lucky Pick & Category Chips ---------- */
-.catalog-controls { display: flex; flex-direction: column; gap: 6px; }
-.search-row { display: flex; align-items: center; gap: 6px; }
-.search-wrap { position: relative; flex: 1; display: flex; align-items: center; }
-.search-ico { position: absolute; left: 12px; font-size: 13.5px; pointer-events: none; opacity: .7; }
+/* ---------- Search, Tools & 3 Main Category Tabs ("Всё", "Жидкость", "Расходники") ---------- */
+.catalog-controls { display: flex; flex-direction: column; gap: 5px; }
+.search-row { display: flex; align-items: center; gap: 5px; }
+.search-wrap { position: relative; flex: 1; display: flex; align-items: center; min-width: 0; }
+.search-ico { position: absolute; left: 11px; font-size: 13px; pointer-events: none; opacity: .7; }
 .search-wrap input {
-  width: 100%; padding: 8.5px 32px 8.5px 34px; border-radius: 14px;
+  width: 100%; padding: 8px 30px 8px 32px; border-radius: 13px;
   border: 1.5px solid var(--card-border); background: var(--card);
   box-shadow: 0 2px 8px rgba(0, 0, 0, .04);
-  font-size: 14px;
+  font-size: 13.5px;
 }
 .search-wrap input:focus { border-color: var(--accent); }
 .search-clear {
-  position: absolute; right: 7px; width: 23px; height: 23px;
+  position: absolute; right: 6px; width: 22px; height: 22px;
   border: 0; border-radius: 50%; background: var(--accent-soft);
   color: var(--ink); font-size: 11px; font-weight: 800;
 }
 .tool-pill {
-  flex: none; width: 38px; height: 38px; border-radius: 13px;
+  flex: none; width: 36px; height: 36px; border-radius: 12px;
   border: 1.5px solid var(--card-border); background: var(--card);
-  color: var(--ink); font-size: 16px; font-weight: 800;
+  color: var(--ink); font-size: 15px; font-weight: 800;
   display: inline-flex; align-items: center; justify-content: center;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, .04);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, .04); padding: 0;
 }
 .tool-pill:active { transform: scale(.93); }
 .tool-pill.active { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
 
-.chips { display: flex; gap: 7px; overflow-x: auto; padding: 2px 2px 5px; scrollbar-width: none; }
+/* 3 Equal Main Category Tabs: Всё · Жидкость · Расходники */
+.main-tabs {
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px;
+  padding: 1px 0 2px;
+}
+.main-tab {
+  border: 1.5px solid var(--card-border); border-radius: 13px;
+  padding: 7.5px 6px; background: var(--card); color: var(--ink);
+  font: inherit; font-size: 12.5px; font-weight: 900;
+  display: inline-flex; align-items: center; justify-content: center; gap: 4px;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, .04);
+  transition: transform .12s ease;
+}
+.main-tab:active { transform: scale(.96); }
+.main-tab.active {
+  background: linear-gradient(135deg, var(--accent), var(--accent-2));
+  color: #fff; border-color: transparent;
+  box-shadow: 0 3px 10px var(--glow);
+}
+
+/* Sub-chips for liquid brand lines (shown ONLY when "Жидкость" tab is active) */
+.chips { display: flex; gap: 6px; overflow-x: auto; padding: 1px 2px 3px; scrollbar-width: none; }
 .chips::-webkit-scrollbar { display: none; }
 .chip {
-  flex: none; border: 1.5px solid var(--card-border); border-radius: 999px; padding: 6px 13px;
-  background: var(--card); color: var(--ink); font: inherit; font-size: 12.5px; font-weight: 800;
+  flex: none; border: 1.5px solid var(--card-border); border-radius: 999px; padding: 5px 11px;
+  background: var(--card); color: var(--ink); font: inherit; font-size: 11.5px; font-weight: 800;
 }
 .chip:active { transform: scale(.95); }
 .chip.active {
-  background: linear-gradient(135deg, var(--accent), var(--accent-2));
-  color: #fff; border-color: transparent;
+  background: var(--accent-soft);
+  color: var(--accent); border-color: var(--accent);
 }
 
-/* ---------- Virtualized Fast Product Grid ---------- */
+/* ==========================================================================
+   2x COMPACT 3-COLUMN PRODUCT GRID (6-9 flavours visible at once!)
+   ========================================================================== */
 .section {
-  margin: 14px 12px 6px; padding: 8px 12px;
-  border-radius: 15px; background: var(--card);
+  margin: 10px 10px 5px; padding: 6px 10px;
+  border-radius: 13px; background: var(--card);
   border: 1.5px solid var(--card-border);
   display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px;
 }
 .section-title {
-  display: flex; align-items: center; gap: 7px; font-weight: 900; font-size: 15px; color: var(--ink);
+  display: flex; align-items: center; gap: 6px; font-weight: 900; font-size: 13.5px; color: var(--ink);
+  min-width: 0;
 }
 .sister-crest {
-  display: inline-flex; align-items: center; justify-content: center;
-  width: 24px; height: 24px; border-radius: 8px; color: #fff; font-size: 13px;
+  display: inline-flex; align-items: center; justify-content: center; flex: none;
+  width: 21px; height: 21px; border-radius: 7px; color: #fff; font-size: 11.5px;
   background: linear-gradient(135deg, var(--accent), var(--accent-2));
 }
 .section small {
-  color: var(--ink-soft); font-weight: 800; font-size: 11.5px;
-  background: var(--accent-soft); padding: 2px 9px; border-radius: 999px;
+  color: var(--ink-soft); font-weight: 800; font-size: 10.5px;
+  background: var(--accent-soft); padding: 2px 8px; border-radius: 999px;
 }
 
-.grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding: 4px 12px; }
-.card {
-  background: var(--card); border-radius: var(--radius); overflow: hidden; display: flex; flex-direction: column;
-  border: 1.5px solid var(--card-border); box-shadow: var(--shadow); position: relative;
-  border-top: 4px solid var(--tone, var(--accent));
-  /* Off-screen rendering skip for instant scrolling on older phones */
-  content-visibility: auto;
-  contain-intrinsic-size: 0 284px;
+.grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 7px;
+  padding: 2px 10px;
 }
-body[data-bride="nino"] .card { border-top-width: 5px; }
+@media (max-width: 330px) {
+  .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+.card {
+  background: var(--card); border-radius: 14px; overflow: hidden; display: flex; flex-direction: column;
+  border: 1.5px solid var(--card-border); box-shadow: 0 2px 9px rgba(170, 90, 145, .09); position: relative;
+  border-top: 3px solid var(--tone, var(--accent));
+  content-visibility: auto;
+  contain-intrinsic-size: 0 175px;
+  min-width: 0;
+}
+body[data-bride="nino"] .card { border-top-width: 3.5px; }
 body[data-bride="ichika"] .card { border-color: #ffe3c8; }
 
-.card-media { position: relative; cursor: pointer; background: var(--accent-soft); }
+.card-media { position: relative; cursor: pointer; background: var(--surface-soft); }
 .card img, .ph {
-  width: 100%; aspect-ratio: 1; object-fit: cover; display: block;
+  width: 100%; aspect-ratio: 1 / 0.88; object-fit: cover; display: block;
 }
 .ph {
-  display: flex; align-items: center; justify-content: center; font-size: 42px;
+  display: flex; align-items: center; justify-content: center; font-size: 28px;
 }
 
 .badge {
-  position: absolute; top: 7px; left: 7px; padding: 2.5px 8px; border-radius: 999px;
-  font-size: 10.5px; font-weight: 800; color: #fff; background: var(--tone, var(--accent));
-  z-index: 2;
+  position: absolute; top: 4px; left: 4px; padding: 1.5px 5.5px; border-radius: 999px;
+  font-size: 9px; font-weight: 800; color: #fff; background: var(--tone, var(--accent));
+  z-index: 2; line-height: 1.25; max-width: calc(100% - 30px);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 .badge.low { background: linear-gradient(135deg, #ff3b6b, #ff793f); }
 
 .fav-btn {
-  position: absolute; top: 7px; right: 7px; width: 30px; height: 30px;
-  border: 1.5px solid #fff; border-radius: 50%; background: rgba(255, 255, 255, .92);
-  color: var(--accent); font-size: 14px; display: flex; align-items: center; justify-content: center;
-  cursor: pointer; z-index: 2;
+  position: absolute; top: 4px; right: 4px; width: 23px; height: 23px;
+  border: 1px solid #fff; border-radius: 50%; background: rgba(255, 255, 255, .92);
+  color: var(--accent); font-size: 11px; display: flex; align-items: center; justify-content: center;
+  cursor: pointer; z-index: 2; padding: 0;
 }
 .fav-btn.active { background: var(--accent); color: #fff; }
 
-.card .b { padding: 8px 10px 10px; display: flex; flex-direction: column; gap: 4px; flex: 1; }
+.card .b { padding: 5px 6px 6px; display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; }
 .line {
-  font-size: 10px; font-weight: 900; color: var(--tone, var(--accent));
-  text-transform: uppercase; letter-spacing: .3px;
+  font-size: 8.5px; font-weight: 900; color: var(--tone, var(--accent));
+  text-transform: uppercase; letter-spacing: .2px;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
-.name { font-weight: 800; font-size: 13.8px; line-height: 1.24; cursor: pointer; }
-.desc {
-  color: var(--ink-soft); font-size: 11.5px; flex: 1;
+.card .name {
+  font-weight: 800; font-size: 11px; line-height: 1.2; cursor: pointer;
   display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+  min-height: 26px; word-break: break-word;
 }
-.price { font-weight: 900; font-size: 16px; margin: 2px 0; color: var(--ink); }
+.desc {
+  color: var(--ink-soft); font-size: 11.5px;
+}
+.price { font-weight: 900; font-size: 12.5px; margin: 1px 0 2px; color: var(--ink); }
 
+.card button.primary {
+  padding: 5.5px 4px; font-size: 11px; border-radius: 9px;
+}
+.card .qty { gap: 3px; }
+.card .qty button {
+  width: 25px; height: 25px; border-radius: 8px; font-size: 14px;
+}
+.card .qty b { font-size: 12.5px; min-width: 16px; }
+
+/* ---------- Standard Buttons & Controls ---------- */
 button { font: inherit; cursor: pointer; }
 button.primary {
   width: 100%; border: 0; border-radius: 13px; padding: 9.5px 12px; font-weight: 800; font-size: 14px; color: #fff;
@@ -465,12 +518,12 @@ button.ok-btn {
   border: 0; border-radius: 12px; padding: 8px 12px;
   background: #dff8ee; color: #1d8f61; font-weight: 800; font-size: 13px;
 }
-button.link { border: 0; background: none; color: var(--accent); font-weight: 800; font-size: 14.5px; padding: 10px 0; width: 100%; }
+button.link { border: 0; background: none; color: var(--accent); font-weight: 800; font-size: 14px; padding: 9px 0; width: 100%; }
 
 .qty { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
 .qty button {
   width: 34px; height: 34px; border: 0; border-radius: 11px; font-size: 18px; font-weight: 800; color: #fff;
-  background: linear-gradient(135deg, var(--accent), var(--accent-2));
+  background: linear-gradient(135deg, var(--accent), var(--accent-2)); padding: 0;
 }
 .qty button:disabled { opacity: .38; }
 .qty b { font-size: 15px; min-width: 22px; text-align: center; }
@@ -480,18 +533,18 @@ button.link { border: 0; background: none; color: var(--accent); font-weight: 80
   padding: 8px 12px calc(12px + env(safe-area-inset-bottom, 0px)); z-index: 16;
   background: linear-gradient(0deg, var(--header-bg) 68%, rgba(255, 255, 255, 0));
 }
-.cartbar button { padding: 13.5px; font-size: 15.5px; border-radius: 16px; }
+.cartbar button { padding: 13px; font-size: 15px; border-radius: 16px; }
 .hidden { display: none !important; }
 
 /* ==========================================================================
-   SETTINGS SCREEN (Orders Tab + Bride Style Selector + Useful Extras)
+   SETTINGS SCREEN + POLISHED WAREHOUSE CARDS + SOUND CONTROLS
    ========================================================================== */
 .settings-tabs {
-  display: flex; gap: 6px; padding: 2px 12px 6px; overflow-x: auto; scrollbar-width: none;
+  display: flex; gap: 6px; padding: 2px 10px 6px; overflow-x: auto; scrollbar-width: none;
 }
 .settings-tabs::-webkit-scrollbar { display: none; }
 .settings-tabs button {
-  flex: 1; white-space: nowrap; padding: 9px 12px; border-radius: 14px;
+  flex: 1; white-space: nowrap; padding: 9px 11px; border-radius: 14px;
   border: 1.5px solid var(--card-border); background: var(--card);
   color: var(--ink); font-weight: 800; font-size: 13px;
 }
@@ -499,6 +552,52 @@ button.link { border: 0; background: none; color: var(--accent); font-weight: 80
   background: linear-gradient(135deg, var(--accent), var(--accent-2));
   color: #fff; border-color: transparent;
 }
+
+/* Beautiful Warehouse Cards (in Settings & Onboarding) */
+.wh-cards-grid {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 9px; margin-top: 8px;
+}
+.wh-select-card {
+  position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 4px;
+  padding: 12px 12px 11px; border-radius: 16px;
+  border: 2px solid var(--card-border); background: var(--surface-soft);
+  color: var(--ink); text-align: left; width: 100%;
+  transition: transform .12s ease, border-color .15s, box-shadow .15s;
+}
+.wh-select-card:active { transform: scale(.97); }
+.wh-select-card.active {
+  background: linear-gradient(160deg, var(--card) 0%, var(--accent-soft) 100%);
+  border-color: var(--accent);
+  box-shadow: 0 5px 14px var(--glow);
+}
+.wh-card-top {
+  display: flex; align-items: center; justify-content: space-between; width: 100%; gap: 6px;
+}
+.wh-card-icon {
+  width: 34px; height: 34px; border-radius: 11px;
+  background: var(--accent-soft); color: var(--accent);
+  display: inline-flex; align-items: center; justify-content: center; font-size: 17px;
+}
+.wh-select-card.active .wh-card-icon {
+  background: linear-gradient(135deg, var(--accent), var(--accent-2));
+  color: #fff;
+}
+.wh-card-check {
+  width: 22px; height: 22px; border-radius: 50%;
+  border: 2px solid var(--card-border); color: transparent;
+  display: inline-flex; align-items: center; justify-content: center;
+  font-size: 12px; font-weight: 900;
+}
+.wh-select-card.active .wh-card-check {
+  background: var(--accent); border-color: transparent; color: #fff;
+}
+.wh-card-city { font-size: 15.5px; font-weight: 900; color: var(--ink); margin-top: 2px; }
+.wh-card-count {
+  font-size: 11.5px; font-weight: 800; color: var(--ink-soft);
+  background: #fff; padding: 2px 8px; border-radius: 999px;
+  border: 1px solid var(--card-border);
+}
+.wh-select-card.active .wh-card-count { color: var(--accent); border-color: var(--accent); }
 
 .bride-list { display: flex; flex-direction: column; gap: 9px; }
 .bride-card {
@@ -535,34 +634,56 @@ button.link { border: 0; background: none; color: var(--accent); font-weight: 80
   background: var(--b-color, var(--accent)); border-color: transparent; color: #fff;
 }
 
-/* ---------- Panels, Forms & Orders ---------- */
+/* ---------- Panels, Forms, Crypto Box & Orders ---------- */
 .panel {
-  margin: 10px 12px; padding: 14px; border-radius: var(--radius);
+  margin: 9px 10px; padding: 13px; border-radius: var(--radius);
   background: var(--card); border: 1.5px solid var(--card-border); box-shadow: var(--shadow);
 }
-.panel h2 { margin: 0 0 8px; font-size: 17.5px; font-weight: 900; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.panel h3 { margin: 0 0 6px; font-size: 15px; font-weight: 800; }
-.row { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 10px 0; border-bottom: 1px dashed var(--line); }
+.panel h2 { margin: 0 0 8px; font-size: 16.5px; font-weight: 900; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.panel h3 { margin: 0 0 6px; font-size: 14.5px; font-weight: 800; }
+.row { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 9px 0; border-bottom: 1px dashed var(--line); }
 .row:last-child { border-bottom: 0; }
 .row .qty { gap: 8px; }
 .row .qty button { width: 30px; height: 30px; font-size: 16px; border-radius: 10px; }
 
-label { display: block; margin: 11px 0 4px; color: var(--ink-soft); font-size: 12.5px; font-weight: 700; }
+label { display: block; margin: 10px 0 4px; color: var(--ink-soft); font-size: 12px; font-weight: 700; }
 input, textarea, select {
   width: 100%; padding: 10px 12px; border-radius: 13px; border: 1.5px solid var(--card-border); background: #fff;
-  color: var(--ink); font: inherit; font-size: 15px; outline: none;
+  color: var(--ink); font: inherit; font-size: 14.5px; outline: none;
 }
 input:focus, textarea:focus, select:focus { border-color: var(--accent); }
 
-.seg { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; }
-.seg::-webkit-scrollbar { display: none; }
+/* Responsive Segmented Control (never clips Borisov counter!) */
+.seg {
+  display: flex; gap: 5px; width: 100%;
+}
 .seg button {
-  flex: 1; white-space: nowrap; padding: 8.5px 11px; border: 1.5px solid var(--card-border); border-radius: 13px;
-  background: #fff; color: var(--ink); font-weight: 800; font-size: 12.5px;
+  flex: 1 1 0; min-width: 0; padding: 8px 6px; border: 1.5px solid var(--card-border); border-radius: 12px;
+  background: #fff; color: var(--ink); font-weight: 800; font-size: 12px;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 .seg button.active {
   background: linear-gradient(135deg, var(--accent), var(--accent-2));
   color: #fff; border-color: transparent;
+}
+
+/* Crypto USDT (TON) Payment Box */
+.crypto-box {
+  margin-top: 10px; padding: 12px; border-radius: 15px;
+  background: linear-gradient(145deg, #eef7ff 0%, #f5f0ff 100%);
+  border: 1.5px solid #cde3ff; color: #193152;
+  text-align: left;
+}
+.crypto-addr {
+  margin: 6px 0; padding: 8px 10px; border-radius: 11px;
+  background: #fff; border: 1px dashed #99c2ff;
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-size: 12px; font-weight: 700; word-break: break-all; color: #102542;
+}
+.crypto-warn {
+  margin-top: 8px; padding: 7px 9px; border-radius: 10px;
+  background: rgba(255, 165, 2, .14); color: #7a4b00;
+  font-size: 11.5px; font-weight: 700; line-height: 1.35;
 }
 
 .free-hint {
@@ -570,32 +691,32 @@ input:focus, textarea:focus, select:focus { border-color: var(--accent); }
   background: rgba(38, 168, 113, .13); color: #196946; font-size: 12.5px; font-weight: 800;
 }
 .sum { display: flex; justify-content: space-between; padding: 4px 0; }
-.sum.total { font-weight: 900; font-size: 18px; border-top: 1px dashed var(--line); margin-top: 4px; padding-top: 8px; }
+.sum.total { font-weight: 900; font-size: 17.5px; border-top: 1px dashed var(--line); margin-top: 4px; padding-top: 8px; }
 .err { color: var(--danger); margin-top: 8px; font-weight: 700; font-size: 13px; }
 
-.center { text-align: center; padding: 40px 20px; }
-.big { font-size: 54px; line-height: 1; margin-bottom: 8px; }
+.center { text-align: center; padding: 34px 16px; }
+.big { font-size: 50px; line-height: 1; margin-bottom: 8px; }
 .bubble {
   display: inline-block; margin: 6px auto 14px; padding: 12px 16px; border-radius: 18px 18px 18px 4px;
   background: #fff; border: 1.5px solid var(--card-border); box-shadow: var(--shadow); color: var(--ink); max-width: 340px;
 }
 
-/* ---------- Admin & Order Cards ---------- */
-.admin-nav { display: flex; gap: 6px; overflow-x: auto; padding: 2px 12px 6px; scrollbar-width: none; }
+/* ---------- Admin & Order Cards (Fixed Borisov Framing!) ---------- */
+.admin-nav { display: flex; gap: 6px; overflow-x: auto; padding: 2px 10px 6px; scrollbar-width: none; }
 .admin-nav::-webkit-scrollbar { display: none; }
 .admin-nav button {
-  flex: none; padding: 8px 12px; border-radius: 13px; border: 1.5px solid var(--card-border);
-  background: var(--card); color: var(--ink); font-weight: 800; font-size: 13px;
+  flex: none; padding: 8px 11px; border-radius: 13px; border: 1.5px solid var(--card-border);
+  background: var(--card); color: var(--ink); font-weight: 800; font-size: 12.5px;
 }
 .admin-nav button.active {
   background: linear-gradient(135deg, var(--accent), var(--accent-2)); color: #fff; border-color: transparent;
 }
 
 .order-card {
-  margin: 10px 12px; padding: 13px; border-radius: var(--radius);
+  margin: 9px 10px; padding: 12px; border-radius: var(--radius);
   background: var(--card); border: 1.5px solid var(--card-border); box-shadow: var(--shadow);
 }
-.order-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 6px; }
+.order-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 6px; flex-wrap: wrap; }
 .status-pill { padding: 3px 9px; border-radius: 999px; font-size: 11px; font-weight: 800; }
 .status-new { background: #fff0c2; color: #8a6100; }
 .status-confirmed { background: #d9f3ff; color: #0b6694; }
@@ -609,22 +730,58 @@ input:focus, textarea:focus, select:focus { border-color: var(--accent); }
   font-size: 13px; margin-bottom: 8px;
 }
 .order-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
-.order-actions button { flex: 1; min-width: 100px; }
+.order-actions button { flex: 1; min-width: 96px; }
 
-.adm-prod-row { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-bottom: 1px dashed var(--line); }
-.adm-prod-row:last-child { border-bottom: 0; }
+.wh-pill {
+  display: inline-flex; align-items: center; gap: 4px;
+  padding: 2.5px 8px; border-radius: 999px; font-size: 11px; font-weight: 800;
+  background: var(--accent-soft); color: var(--accent); border: 1px solid var(--line);
+}
+.wh-pill.borisov { background: #eef6ff; color: #1d65d8; border-color: rgba(29, 101, 216, 0.22); }
+.wh-pill.minsk { background: #fff0f6; color: #d62970; border-color: rgba(214, 41, 112, 0.22); }
+
+.adm-prod-card { padding: 10px 0; border-bottom: 1px solid var(--line); }
+.adm-prod-card:last-child { border-bottom: 0; }
+.adm-prod-top { display: flex; align-items: center; gap: 9px; min-width: 0; }
 .adm-thumb {
-  width: 48px; height: 48px; border-radius: 12px; object-fit: cover; background: var(--accent-soft);
-  flex: none; display: flex; align-items: center; justify-content: center; font-size: 21px;
+  width: 44px; height: 44px; border-radius: 11px; object-fit: cover; background: var(--accent-soft);
+  flex: none; display: flex; align-items: center; justify-content: center; font-size: 20px;
 }
 .adm-prod-info { flex: 1; min-width: 0; }
-.adm-prod-info .name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.adm-prod-sub { font-size: 12px; color: var(--ink-soft); display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
-.adm-controls { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; justify-content: flex-end; }
+.adm-prod-info .name { font-weight: 800; font-size: 13.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.adm-prod-sub { font-size: 11.5px; color: var(--ink-soft); display: flex; flex-wrap: wrap; gap: 5px; align-items: center; margin-top: 2px; }
+.adm-controls { display: flex; align-items: center; gap: 4px; flex: none; }
 .icon-btn {
-  width: 32px; height: 32px; border-radius: 10px; border: 1.5px solid var(--card-border);
-  background: #fff; color: var(--ink); font-weight: 800; font-size: 14px;
+  width: 31px; height: 31px; border-radius: 9px; border: 1.5px solid var(--card-border);
+  background: #fff; color: var(--ink); font-weight: 800; font-size: 13.5px;
   display: inline-flex; align-items: center; justify-content: center; padding: 0;
+}
+
+/* 2-Row Per-Warehouse Admin Box -> Zero Overflow on Minsk & Borisov! */
+.adm-wh-strip {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; margin-top: 8px;
+}
+.adm-wh-box {
+  display: flex; flex-direction: column; gap: 5px; min-width: 0;
+  padding: 6px 8px; border-radius: 12px; background: var(--surface-soft); border: 1px solid var(--card-border);
+}
+.adm-wh-head {
+  display: flex; align-items: center; justify-content: space-between; gap: 4px; min-width: 0;
+}
+.adm-wh-title { font-size: 11.5px; font-weight: 800; color: var(--ink-soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.adm-wh-btns {
+  display: flex; align-items: center; justify-content: space-between; gap: 4px; width: 100%;
+}
+.adm-wh-btns b { min-width: 24px; text-align: center; font-size: 13.5px; font-weight: 900; color: var(--ink); }
+.mini-btn {
+  width: 28px; height: 26px; border-radius: 8px; border: 1px solid var(--card-border);
+  background: #fff; color: var(--ink); font-size: 14px; font-weight: 900;
+  display: inline-flex; align-items: center; justify-content: center; padding: 0; flex: none;
+}
+.mini-btn:disabled { opacity: 0.36; }
+.mini-btn.xfer {
+  width: auto; height: 22px; padding: 0 7px; font-size: 10.5px; border-radius: 999px;
+  background: var(--accent-soft); color: var(--accent); border-color: transparent;
 }
 
 .stats-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 10px; }
@@ -633,7 +790,13 @@ input:focus, textarea:focus, select:focus { border-color: var(--accent); }
 .stat-box .val { font-size: 17px; font-weight: 900; margin-top: 2px; }
 .stat-box .sub { font-size: 12px; color: var(--accent); font-weight: 800; }
 
-/* ---------- Lightweight Modal Sheet (No expensive backdrop blur!) ---------- */
+.wh-stat-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 6px; }
+.wh-stat-card { padding: 10px; border-radius: 14px; background: var(--surface-soft); border: 1.5px solid var(--card-border); }
+.wh-stat-card h4 { margin: 0 0 6px; font-size: 13.5px; font-weight: 900; }
+.wh-stat-line { display: flex; justify-content: space-between; font-size: 12px; margin-top: 3px; color: var(--ink-soft); }
+.wh-stat-line b { color: var(--ink); }
+
+/* ---------- Lightweight Modal Sheet ---------- */
 .modal-backdrop {
   position: fixed; inset: 0; z-index: 30;
   background: rgba(36, 18, 42, .52);
@@ -648,77 +811,14 @@ input:focus, textarea:focus, select:focus { border-color: var(--accent); }
 }
 @keyframes slideUp { from { transform: translate3d(0, 32px, 0); opacity: .7; } to { transform: translate3d(0, 0, 0); opacity: 1; } }
 .modal-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
-.modal-head h3 { margin: 0; font-size: 17.5px; font-weight: 900; }
+.modal-head h3 { margin: 0; font-size: 17px; font-weight: 900; }
 .modal-close {
   width: 32px; height: 32px; border: 0; border-radius: 50%;
   background: var(--accent-soft); color: var(--ink); font-weight: 800;
 }
 .detail-img {
-  width: 100%; max-height: 270px; object-fit: cover; border-radius: 16px; background: var(--accent-soft); margin-bottom: 10px;
+  width: 100%; max-height: 260px; object-fit: contain; border-radius: 16px; background: var(--surface-soft); margin-bottom: 10px;
 }
-
-/* ---------------- Two-Warehouse (Minsk & Borisov) Controls ---------------- */
-.city-bar {
-  display: flex; align-items: center; justify-content: space-between; gap: 8px;
-  margin-bottom: 7px; padding: 5px 8px 5px 12px;
-  background: var(--card); border: 1.5px solid var(--line); border-radius: 14px;
-  box-shadow: 0 3px 10px -6px var(--shadow);
-}
-.city-lbl { font-size: 12.5px; font-weight: 800; color: var(--ink-soft); white-space: nowrap; }
-.city-seg { display: flex; gap: 5px; flex: 1; justify-content: flex-end; }
-.city-pill {
-  border: 1.5px solid var(--line); background: var(--bg2); color: var(--ink-soft);
-  font-size: 12.5px; font-weight: 800; padding: 6px 11px; border-radius: 10px;
-  transition: transform .12s; white-space: nowrap;
-}
-.city-pill.active {
-  background: var(--grad); color: #fff; border-color: transparent;
-  box-shadow: 0 4px 10px -4px var(--shadow);
-}
-.city-pill:active { transform: scale(.96); }
-
-.wh-pill {
-  display: inline-flex; align-items: center; gap: 4px;
-  padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 800;
-  background: var(--accent-soft); color: var(--accent); border: 1px solid var(--line);
-}
-.wh-pill.borisov { background: #eef6ff; color: #1d65d8; border-color: rgba(29, 101, 216, 0.22); }
-.wh-pill.minsk { background: #fff0f6; color: #d62970; border-color: rgba(214, 41, 112, 0.22); }
-
-.adm-prod-card {
-  padding: 10px 0; border-bottom: 1px solid var(--line);
-}
-.adm-prod-card:last-child { border-bottom: 0; }
-.adm-prod-top {
-  display: flex; align-items: center; gap: 10px;
-}
-.adm-wh-strip {
-  display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 8px;
-}
-.adm-wh-box {
-  display: flex; align-items: center; justify-content: space-between; gap: 4px;
-  padding: 5px 7px; border-radius: 11px; background: var(--bg2); border: 1px solid var(--line);
-}
-.adm-wh-title { font-size: 11.5px; font-weight: 800; color: var(--ink-soft); white-space: nowrap; }
-.adm-wh-btns { display: flex; align-items: center; gap: 4px; }
-.adm-wh-btns b { min-width: 20px; text-align: center; font-size: 13px; font-weight: 900; color: var(--ink); }
-.mini-btn {
-  width: 26px; height: 26px; border-radius: 8px; border: 1px solid var(--line);
-  background: #fff; color: var(--ink); font-size: 13px; font-weight: 900;
-  display: inline-flex; align-items: center; justify-content: center; padding: 0;
-}
-.mini-btn:disabled { opacity: 0.38; }
-.mini-btn.xfer { width: auto; padding: 0 6px; font-size: 11px; background: var(--accent-soft); color: var(--accent); }
-
-.wh-stat-grid {
-  display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 6px;
-}
-.wh-stat-card {
-  padding: 10px; border-radius: 14px; background: var(--bg2); border: 1.5px solid var(--line);
-}
-.wh-stat-card h4 { margin: 0 0 6px; font-size: 13.5px; font-weight: 900; }
-.wh-stat-line { display: flex; justify-content: space-between; font-size: 12px; margin-top: 3px; color: var(--ink-soft); }
-.wh-stat-line b { color: var(--ink); }
 
 .toast {
   position: fixed; left: 50%; bottom: 86px; transform: translate3d(-50%, 16px, 0);

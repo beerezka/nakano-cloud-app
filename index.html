@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;700;800;900&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="./style.css?v=4">
+  <link rel="stylesheet" href="./style.css?v=5">
 </head>
 <body data-bride="nino">
   <!-- GPU-friendly static gradient sky + lightweight hardware-accelerated bride FX stage -->
@@ -42,23 +42,18 @@
     </div>
 
     <div id="catalogControls" class="catalog-controls hidden">
-      <div id="cityBar" class="city-bar">
-        <span id="cityLbl" class="city-lbl">📍 Склад:</span>
-        <div class="city-seg">
-          <button id="cityMinskBtn" class="city-pill active" data-city="minsk" type="button">Минск</button>
-          <button id="cityBorisovBtn" class="city-pill" data-city="borisov" type="button">Борисов</button>
-        </div>
-      </div>
       <div class="search-row">
         <div class="search-wrap">
           <span class="search-ico">🔍</span>
           <input id="searchInput" type="search" autocomplete="off" placeholder="Поиск вкуса или линейки…">
           <button id="searchClear" class="search-clear hidden" type="button" aria-label="Очистить">✕</button>
         </div>
+        <button id="favFilterBtn" class="tool-pill" type="button" title="Избранное">♡</button>
         <button id="luckyBtn" class="tool-pill" type="button" title="Случайный вкус">🎲</button>
         <button id="sortBtn" class="tool-pill" type="button" title="Сортировка">⇅</button>
       </div>
-      <div id="chips" class="chips"></div>
+      <div id="chips" class="main-tabs"></div>
+      <div id="subChips" class="chips hidden"></div>
     </div>
   </header>
 
@@ -71,7 +66,7 @@
   <div id="modalRoot" class="modal-backdrop hidden"></div>
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-  <script src="./config.js?v=4"></script>
-  <script src="./app.js?v=4"></script>
+  <script src="./config.js?v=5"></script>
+  <script src="./app.js?v=5"></script>
 </body>
 </html>
