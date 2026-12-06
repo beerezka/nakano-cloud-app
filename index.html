@@ -8,58 +8,48 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;700;800;900&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="./style.css">
+  <link rel="stylesheet" href="./style.css?v=3">
 </head>
 <body data-bride="nino">
-  <div class="sky" aria-hidden="true">
-    <div class="aura aura-1"></div>
-    <div class="aura aura-2"></div>
-    <div class="aura aura-3"></div>
-  </div>
-  <div id="petals" class="petals" aria-hidden="true"></div>
+  <!-- GPU-friendly static gradient sky + lightweight hardware-accelerated bride FX stage -->
+  <div class="sky" aria-hidden="true"></div>
+  <div id="brideStage" class="bride-stage" aria-hidden="true"></div>
   <div id="fxLayer" class="fx-layer" aria-hidden="true"></div>
 
   <header id="appHeader">
     <div class="hero">
-      <div class="hero-shine" aria-hidden="true"></div>
-      <div class="top-actions">
-        <button id="langBtn" class="pill-btn" type="button" title="Язык / Language">RU</button>
-        <div class="jp-crest" aria-hidden="true">✦ 五等分の花嫁 ✦</div>
-        <div class="top-right">
-          <button id="myOrdersBtn" class="pill-btn hidden" type="button">📦 Заказы</button>
-          <button id="adminBtn" class="pill-btn admin-pill hidden" type="button">
-            🔧 Админ <span id="adminBadge" class="mini-badge hidden">0</span>
-          </button>
-        </div>
+      <button id="settingsBtn" class="corner-btn left" type="button" aria-label="Настройки">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="3"></circle>
+          <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+        </svg>
+        <span id="adminDot" class="corner-dot hidden"></span>
+      </button>
+
+      <div class="hero-center">
+        <h1 id="shopName">Nakano Cloud</h1>
+        <div id="shopTagline" class="tagline">пять невест — пять стихий вкуса</div>
       </div>
 
-      <div id="brideBar" class="bride-bar" aria-label="Выбор темы одной из пяти невест">
-        <button type="button" class="bride-chip" data-bride="ichika" title="Ичика Накано">
-          <span class="b-num">I</span><span class="b-ico">🌸</span><span class="b-name">Ичика</span>
-        </button>
-        <button type="button" class="bride-chip active" data-bride="nino" title="Нино Накано">
-          <span class="b-num">II</span><span class="b-ico">🦋</span><span class="b-name">Нино</span>
-        </button>
-        <button type="button" class="bride-chip" data-bride="miku" title="Мику Накано">
-          <span class="b-num">III</span><span class="b-ico">🎧</span><span class="b-name">Мику</span>
-        </button>
-        <button type="button" class="bride-chip" data-bride="yotsuba" title="Ёцуба Накано">
-          <span class="b-num">IV</span><span class="b-ico">🍀</span><span class="b-name">Ёцуба</span>
-        </button>
-        <button type="button" class="bride-chip" data-bride="itsuki" title="Ицуки Накано">
-          <span class="b-num">V</span><span class="b-ico">⭐</span><span class="b-name">Ицуки</span>
-        </button>
-      </div>
-
-      <h1 id="shopName">Nakano Cloud</h1>
-      <div id="shopTagline" class="tagline">🎀 пять невест — пять стихий вкуса 🎀</div>
+      <button id="topCartBtn" class="corner-btn right" type="button" aria-label="Корзина">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="9" cy="21" r="1.4"></circle>
+          <circle cx="19" cy="21" r="1.4"></circle>
+          <path d="M2 3h3l2.4 12.2a2 2 0 0 0 2 1.6h9.2a2 2 0 0 0 2-1.6L22 7H6"></path>
+        </svg>
+        <span id="topCartBadge" class="corner-badge hidden">0</span>
+      </button>
     </div>
 
     <div id="catalogControls" class="catalog-controls hidden">
-      <div class="search-wrap">
-        <span class="search-ico">🔍</span>
-        <input id="searchInput" type="search" autocomplete="off" placeholder="Поиск вкуса или линейки…">
-        <button id="searchClear" class="search-clear hidden" type="button" aria-label="Очистить">✕</button>
+      <div class="search-row">
+        <div class="search-wrap">
+          <span class="search-ico">🔍</span>
+          <input id="searchInput" type="search" autocomplete="off" placeholder="Поиск вкуса или линейки…">
+          <button id="searchClear" class="search-clear hidden" type="button" aria-label="Очистить">✕</button>
+        </div>
+        <button id="luckyBtn" class="tool-pill" type="button" title="Случайный вкус">🎲</button>
+        <button id="sortBtn" class="tool-pill" type="button" title="Сортировка">⇅</button>
       </div>
       <div id="chips" class="chips"></div>
     </div>
@@ -74,7 +64,7 @@
   <div id="modalRoot" class="modal-backdrop hidden"></div>
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-  <script src="./config.js"></script>
-  <script src="./app.js"></script>
+  <script src="./config.js?v=3"></script>
+  <script src="./app.js?v=3"></script>
 </body>
 </html>
