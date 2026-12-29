@@ -1,0 +1,973 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Nakano Cloud — Excel Таблица</title>
+  <script src="./config.js?v=10"></script>
+  <style>
+    :root {
+      --bg: #f6f3f8;
+      --surface: #ffffff;
+      --border: #dfd6e3;
+      --border-strong: #c6b6ce;
+      --ink: #27172d;
+      --ink-soft: #6f5a78;
+      --accent: #d81b60;
+      --accent-2: #6a1b9a;
+      --green: #1d6f42;
+      --green-soft: #e8f5e9;
+      --dirty-bg: #fff8e1;
+      --dirty-br: #ffb300;
+      --del-bg: #ffebee;
+      --row-alt: #fbf8fc;
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0; padding: 0; height: 100%;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      background: var(--bg); color: var(--ink); font-size: 13px;
+    }
+    body { display: flex; flex-direction: column; overflow: hidden; }
+
+    /* Top Excel toolbar */
+    .topbar {
+      display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+      padding: 8px 12px;
+      background: linear-gradient(90deg, var(--green), #248a52);
+      color: #fff;
+      box-shadow: 0 2px 6px rgba(0,0,0,.14);
+      z-index: 20;
+    }
+    .brand { display: flex; align-items: center; gap: 8px; font-weight: 800; font-size: 15px; margin-right: 6px; white-space: nowrap; }
+    .brand-badge {
+      background: rgba(255,255,255,.2); border-radius: 6px; padding: 2px 8px; font-size: 11px; font-weight: 700;
+    }
+    .search-box {
+      flex: 1; min-width: 160px; max-width: 300px;
+      border: 0; border-radius: 7px; padding: 6px 10px;
+      font-size: 13px; outline: none; background: rgba(255,255,255,.94); color: var(--ink);
+    }
+    .tb-btn {
+      border: 0; border-radius: 7px; padding: 6px 12px;
+      font-size: 12.5px; font-weight: 700; cursor: pointer;
+      display: inline-flex; align-items: center; gap: 5px; white-space: nowrap;
+      transition: transform .08s, opacity .12s;
+    }
+    .tb-btn:active { transform: scale(.97); }
+    .tb-btn.light { background: rgba(255,255,255,.18); color: #fff; }
+    .tb-btn.light:hover { background: rgba(255,255,255,.28); }
+    .tb-btn.save { background: #ffca28; color: #3a2300; }
+    .tb-btn.save.dirty { background: #ff9800; color: #fff; box-shadow: 0 0 0 2px rgba(255,255,255,.65); }
+    .tb-btn.xlsx { background: #ffffff; color: var(--green); }
+
+    /* Sub-bar (formula / status / quick filters) */
+    .formulabar {
+      display: flex; align-items: center; gap: 10px; padding: 5px 12px;
+      background: #f2edf5; border-bottom: 1px solid var(--border);
+      font-size: 12px; color: var(--ink-soft); flex-wrap: wrap;
+    }
+    .fx-tag { font-weight: 800; color: var(--green); font-style: italic; }
+    .status-msg { flex: 1; min-width: 140px; }
+    .filter-pill {
+      border: 1px solid var(--border-strong); background: #fff; color: var(--ink);
+      border-radius: 6px; padding: 3px 8px; font-size: 12px; cursor: pointer;
+    }
+
+    /* Main scrollable grid */
+    .sheet-wrap { flex: 1; overflow: auto; background: var(--surface); position: relative; }
+    table.grid {
+      border-collapse: collapse; width: max-content; min-width: 100%;
+      table-layout: auto; font-size: 12.5px;
+    }
+    table.grid thead th {
+      position: sticky; top: 0; z-index: 10;
+      background: #efe9f2; color: #33203b; font-weight: 700;
+      border: 1px solid var(--border-strong);
+      padding: 6px 8px; text-align: left; white-space: nowrap;
+      user-select: none;
+    }
+    table.grid thead th.col-let {
+      background: #e5dce9; font-size: 10.5px; color: var(--ink-soft);
+      text-align: center; padding: 2px 6px; top: 0; z-index: 11;
+    }
+    table.grid thead tr.hdr-row th { top: 19px; cursor: pointer; }
+    table.grid thead tr.hdr-row th:hover { background: #e6d8ee; }
+    table.grid tbody td, table.grid tbody th {
+      border: 1px solid var(--border);
+      padding: 0; vertical-align: middle; height: 29px;
+      background: #fff;
+    }
+    table.grid tbody tr:nth-child(even) td { background: var(--row-alt); }
+    table.grid tbody tr.row-dirty td { background: var(--dirty-bg) !important; }
+    table.grid tbody tr.row-new td { background: #e8f5e9 !important; }
+    table.grid tbody th.row-num {
+      position: sticky; left: 0; z-index: 5;
+      background: #efe9f2; color: var(--ink-soft);
+      font-weight: 600; text-align: center; width: 38px; min-width: 38px;
+      padding: 0 4px; font-size: 11px;
+    }
+    table.grid thead th.corner { left: 0; z-index: 15; width: 38px; min-width: 38px; }
+    .cell-ro { padding: 4px 8px; white-space: nowrap; max-width: 280px; overflow: hidden; text-overflow: ellipsis; }
+    .cell-ro.num { text-align: right; font-variant-numeric: tabular-nums; }
+    .cell-ro.wrap { white-space: normal; min-width: 200px; max-width: 360px; }
+    .cell-ro.bold { font-weight: 700; color: var(--accent); }
+    .cell-in, .cell-sel {
+      width: 100%; height: 28px; border: 0; background: transparent;
+      padding: 2px 7px; font: inherit; color: var(--ink); outline: none;
+    }
+    .cell-in:focus, .cell-sel:focus {
+      background: #fff; box-shadow: inset 0 0 0 2px var(--green);
+    }
+    .cell-in.num { text-align: right; font-variant-numeric: tabular-nums; }
+    .act-cell { display: flex; align-items: center; justify-content: center; gap: 4px; padding: 2px 6px; }
+    .icon-btn {
+      border: 1px solid var(--border-strong); background: #fff; border-radius: 5px;
+      padding: 2px 6px; cursor: pointer; font-size: 12px; line-height: 1.3;
+    }
+    .icon-btn:hover { background: #f3e9f8; }
+    .icon-btn.del:hover { background: var(--del-bg); border-color: #ef9a9a; }
+
+    /* Summary Dashboard */
+    .summary-grid {
+      padding: 16px; display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 12px;
+      max-width: 1200px;
+    }
+    .kpi {
+      background: #fff; border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px;
+      box-shadow: 0 2px 8px rgba(0,0,0,.04);
+    }
+    .kpi-label { font-size: 11.5px; color: var(--ink-soft); font-weight: 600; margin-bottom: 4px; }
+    .kpi-val { font-size: 20px; font-weight: 800; color: var(--ink); }
+    .kpi-val.accent { color: var(--accent); }
+    .kpi-val.green { color: var(--green); }
+    .kpi-sub { font-size: 11px; color: var(--ink-soft); margin-top: 3px; }
+
+    /* Bottom sheet tabs (Excel style) */
+    .tabbar {
+      display: flex; align-items: stretch; gap: 2px; overflow-x: auto;
+      background: #e9e2ed; border-top: 1px solid var(--border-strong);
+      padding: 4px 8px 0; min-height: 36px; z-index: 20;
+    }
+    .sheet-tab {
+      border: 1px solid var(--border-strong); border-bottom: 0;
+      border-radius: 7px 7px 0 0; padding: 6px 13px;
+      background: #f5f1f7; color: var(--ink-soft);
+      font-size: 12px; font-weight: 700; cursor: pointer; white-space: nowrap;
+    }
+    .sheet-tab.active {
+      background: #fff; color: var(--green);
+      border-top: 3px solid var(--green);
+      padding-top: 4px;
+    }
+    .sheet-tab .cnt {
+      font-weight: 600; font-size: 10.5px; opacity: .75; margin-left: 4px;
+    }
+
+    /* Order items modal */
+    .modal-bg {
+      position: fixed; inset: 0; background: rgba(20,10,25,.45);
+      display: none; align-items: center; justify-content: center; z-index: 100; padding: 14px;
+    }
+    .modal-bg.open { display: flex; }
+    .modal {
+      background: #fff; border-radius: 14px; width: 100%; max-width: 640px; max-height: 90vh;
+      display: flex; flex-direction: column; box-shadow: 0 18px 50px rgba(0,0,0,.28); overflow: hidden;
+    }
+    .modal-h {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 12px 16px; background: var(--green); color: #fff; font-weight: 800; font-size: 15px;
+    }
+    .modal-b { padding: 14px 16px; overflow: auto; flex: 1; }
+    .modal-f {
+      padding: 10px 16px; background: #f6f2f8; border-top: 1px solid var(--border);
+      display: flex; justify-content: flex-end; gap: 8px; align-items: center;
+    }
+    .item-row {
+      display: grid; grid-template-columns: 1fr 90px 70px 34px; gap: 6px; margin-bottom: 8px; align-items: center;
+    }
+    .item-row input {
+      border: 1px solid var(--border-strong); border-radius: 7px; padding: 6px 8px; font: inherit;
+    }
+    .lbl-sm { font-size: 11px; font-weight: 700; color: var(--ink-soft); margin-bottom: 2px; }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 8px; }
+    .field input, .field select, .field textarea {
+      width: 100%; border: 1px solid var(--border-strong); border-radius: 7px; padding: 6px 8px; font: inherit;
+    }
+    .toast {
+      position: fixed; bottom: 48px; left: 50%; transform: translateX(-50%);
+      background: #221427; color: #fff; padding: 8px 16px; border-radius: 99px;
+      font-weight: 700; font-size: 12.5px; opacity: 0; pointer-events: none; transition: opacity .2s; z-index: 200;
+    }
+    .toast.show { opacity: 1; }
+    .center-msg {
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      height: 100%; padding: 24px; text-align: center; color: var(--ink-soft); gap: 8px;
+    }
+    .badge-new { background: #e3f2fd; color: #0d47a1; font-weight: 700; }
+    .badge-confirmed { background: #fff3e0; color: #e65100; font-weight: 700; }
+    .badge-done { background: #e8f5e9; color: #1b5e20; font-weight: 700; }
+    .badge-cancelled { background: #ffebee; color: #b71c1c; font-weight: 700; }
+  </style>
+</head>
+<body>
+  <div class="topbar">
+    <div class="brand">
+      <span>📊 Nakano Cloud</span>
+      <span class="brand-badge">EXCEL</span>
+    </div>
+    <input id="searchBox" class="search-box" type="search" placeholder="🔍 Поиск по текущему листу…">
+    <button id="addRowBtn" class="tb-btn light" type="button">➕ Строка</button>
+    <button id="saveBtn" class="tb-btn save" type="button">💾 Сохранить</button>
+    <button id="dlXlsxBtn" class="tb-btn xlsx" type="button">📥 Скачать .xlsx</button>
+    <button id="reloadBtn" class="tb-btn light" type="button" title="Обновить из базы">🔄</button>
+  </div>
+
+  <div class="formulabar">
+    <span class="fx-tag">fx</span>
+    <span id="statusMsg" class="status-msg">Загрузка данных из магазина…</span>
+    <select id="whFilter" class="filter-pill" style="display:none">
+      <option value="all">Все склады</option>
+      <option value="minsk">Минск</option>
+      <option value="borisov">Борисов</option>
+    </select>
+    <select id="stFilter" class="filter-pill" style="display:none">
+      <option value="all">Все статусы</option>
+      <option value="new">new</option>
+      <option value="confirmed">confirmed</option>
+      <option value="done">done</option>
+      <option value="cancelled">cancelled</option>
+    </select>
+  </div>
+
+  <div id="sheetWrap" class="sheet-wrap">
+    <div class="center-msg"><div style="font-size:28px">⏳</div><div>Подключаюсь к Nakano Cloud…</div></div>
+  </div>
+
+  <div id="tabBar" class="tabbar"></div>
+
+  <div id="orderModalBg" class="modal-bg">
+    <div class="modal">
+      <div class="modal-h">
+        <span id="omTitle">Позиции заказа</span>
+        <button id="omClose" class="tb-btn light" type="button" style="padding:3px 9px">✕</button>
+      </div>
+      <div id="omBody" class="modal-b"></div>
+      <div class="modal-f">
+        <b id="omLiveTotal" style="margin-right:auto;color:var(--green)">Итого: 0 BYN</b>
+        <button id="omCancel" class="filter-pill" type="button" style="padding:7px 14px">Отмена</button>
+        <button id="omApply" class="tb-btn save dirty" type="button" style="background:var(--green)">Применить</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast"></div>
+
+  <script>
+    const qs = new URLSearchParams(location.search);
+    const IS_DEMO = qs.get("demo") === "1";
+    let TOKEN = qs.get("token") || "";
+    if (TOKEN) {
+      try { sessionStorage.setItem("nakano_excel_token", TOKEN); } catch {}
+    } else {
+      try { TOKEN = sessionStorage.getItem("nakano_excel_token") || ""; } catch {}
+    }
+
+    const API_URL = ((window.SHOP_CONFIG && window.SHOP_CONFIG.SUPABASE_URL) || "").trim().replace(/\/+$/, "") + "/functions/v1/export-xlsx";
+    const ANON_KEY = ((window.SHOP_CONFIG && window.SHOP_CONFIG.SUPABASE_ANON_KEY) || "").trim();
+
+    let state = {
+      activeTab: "orders",
+      search: "",
+      whFilter: "all",
+      stFilter: "all",
+      sortCol: null,
+      sortDir: -1,
+      tz: "Europe/Minsk",
+      settings: {},
+      categories: [],
+      products: [],
+      users: [],
+      orders: [],
+      bonus_transactions: [],
+      shop_logs: [],
+      dirtyOrders: new Set(),
+      deletedOrders: new Set(),
+      dirtyProducts: new Set(),
+      deletedProducts: new Set(),
+      dirtyCategories: new Set(),
+      tempSeq: -1,
+    };
+
+    const $ = (s) => document.querySelector(s);
+    const esc = (v) => String(v ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+    const moneyNum = (cents) => Math.round(Number(cents || 0)) / 100;
+    const toCents = (val) => Math.max(0, Math.round((Number(String(val ?? 0).replace(",", ".")) || 0) * 100));
+    const fmtDate = (sec) => {
+      if (!sec) return "";
+      const d = typeof sec === "number" ? new Date(sec * 1000) : new Date(sec);
+      if (isNaN(d.getTime())) return String(sec);
+      try {
+        return new Intl.DateTimeFormat("ru-RU", { timeZone: state.tz, day: "2-digit", month: "2-digit", year: "2-digit", hour: "2-digit", minute: "2-digit" }).format(d);
+      } catch {
+        return d.toISOString().slice(0, 16).replace("T", " ");
+      }
+    };
+    const colLetter = (i) => {
+      let n = i + 1, s = "";
+      while (n > 0) { const r = (n - 1) % 26; s = String.fromCharCode(65 + r) + s; n = Math.floor((n - 1) / 26); }
+      return s;
+    };
+
+    let toastTimer = null;
+    function showToast(msg) {
+      const el = $("#toast");
+      el.textContent = msg;
+      el.classList.add("show");
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.remove("show"), 2600);
+    }
+
+    function dirtyCount() {
+      return state.dirtyOrders.size + state.deletedOrders.size + state.dirtyProducts.size + state.deletedProducts.size + state.dirtyCategories.size;
+    }
+
+    function updateSaveBtn() {
+      const cnt = dirtyCount();
+      const btn = $("#saveBtn");
+      if (cnt > 0) {
+        btn.textContent = `💾 Сохранить (${cnt})`;
+        btn.classList.add("dirty");
+      } else {
+        btn.textContent = "💾 Сохранить";
+        btn.classList.remove("dirty");
+      }
+    }
+
+    function apiHeaders(extra = {}) {
+      const h = { "X-Excel-Token": TOKEN, ...extra };
+      if (ANON_KEY) { h.apikey = ANON_KEY; h.Authorization = `Bearer ${ANON_KEY}`; }
+      return h;
+    }
+
+    function loadDemoData() {
+      const now = Math.floor(Date.now() / 1000);
+      state.settings = { usdt_byn_rate: "3.0152", usd_byn_rate_source: "nbrb_auto", delivery_enabled_minsk: "false", delivery_enabled_borisov: "false", pickup_address_minsk: "Минск, Плеханова 115", pickup_address_borisov: "Борисов, Максима Горького 75" };
+      state.categories = [
+        { id: 1, name: "Catswill Malasian 50mg", sort_order: 1 },
+        { id: 2, name: "Злая Монашка 70mg", sort_order: 2 },
+      ];
+      state.products = [
+        { id: 1, category_id: 1, name: "Лимонад груша лимон", price: 1700, stock: 5, stock_minsk: 5, stock_borisov: 0, warehouse: "minsk", in_stock: true, description: "" },
+        { id: 2, category_id: 2, name: "Дикая Малина с Черникой", price: 2000, stock: 12, stock_minsk: 12, stock_borisov: 0, warehouse: "minsk", in_stock: true, description: "" },
+        { id: 3, category_id: 1, name: "Персик Лёд", price: 1700, stock: 7, stock_minsk: 0, stock_borisov: 7, warehouse: "borisov", in_stock: true, description: "" },
+      ];
+      state.users = [
+        { user_id: 1001, first_name: "Алексей", username: "alex_demo", warehouse: "minsk", lang: "ru", age_confirmed: true, referral_code: "NK7M4P", bonus_points_cents: 2399, referred_by: null, created_at: new Date().toISOString() },
+      ];
+      state.orders = [
+        { id: 102, user_id: 1001, name: "Алексей", username: "alex_demo", phone: "+375 29 123-45-67", warehouse: "minsk", status: "new", payment_method: "usdt_ton", payment_status: "paid_reported", usdt_amount: 12.27, delivery_type: "pickup", address: "", comment: "Заберу вечером", subtotal: 3700, bonus_used: 0, delivery_fee: 0, total: 3700, referral_reward_cents: 0, created_at: now - 1200, items: [{ product_id: 1, name: "Catswill · Груша", price: 1700, qty: 1 }, { product_id: 2, name: "Монашка · Малина", price: 2000, qty: 1 }] },
+        { id: 101, user_id: 1001, name: "Иван", username: "ivan_test", phone: "+375 29 555-00-11", warehouse: "borisov", status: "done", payment_method: "cash", payment_status: "unpaid", usdt_amount: null, delivery_type: "delivery", address: "Борисов, Гагарина 10", comment: "", subtotal: 3400, bonus_used: 400, delivery_fee: 500, total: 3500, referral_reward_cents: 315, created_at: now - 86400, items: [{ product_id: 3, name: "Catswill · Персик", price: 1700, qty: 2 }] },
+      ];
+      state.bonus_transactions = [{ id: 1, user_id: 1001, order_id: 101, tx_type: "referral_reward", amount_cents: 315, note: "9% за заказ #101", created_at: now - 86000 }];
+      state.shop_logs = [{ id: 1, level: "admin", category: "demo", order_id: 102, actor_id: 1001, message: "Демо-режим таблицы", details: {}, created_at: now - 600 }];
+      state.dirtyOrders.clear(); state.deletedOrders.clear();
+      state.dirtyProducts.clear(); state.deletedProducts.clear();
+      state.dirtyCategories.clear();
+      updateSaveBtn();
+      renderTabs();
+      renderActive();
+      $("#statusMsg").textContent = "ДЕМО-РЕЖИМ · Все ячейки можно свободно редактировать, добавлять и удалять";
+    }
+
+    async function loadData() {
+      if (IS_DEMO) return loadDemoData();
+      if (!TOKEN) {
+        $("#sheetWrap").innerHTML = `<div class="center-msg"><div style="font-size:32px">🔒</div><b>Нужна авторизация</b><div>Нажмите «📊 Открыть Excel» в админ-панели Nakano Cloud в Telegram, чтобы открыть таблицу со свежей ссылкой.</div></div>`;
+        $("#statusMsg").textContent = "Нет токена доступа";
+        return;
+      }
+      try {
+        $("#statusMsg").textContent = "Загружаю все таблицы из Supabase…";
+        const res = await fetch(`${API_URL}?action=data`, { method: "GET", headers: apiHeaders() });
+        if (!res.ok) throw new Error((await res.text()) || `HTTP ${res.status}`);
+        const d = await res.json();
+        state.tz = d.timezone || "Europe/Minsk";
+        state.settings = d.settings || {};
+        state.categories = d.categories || [];
+        state.products = d.products || [];
+        state.users = d.users || [];
+        state.orders = d.orders || [];
+        state.bonus_transactions = d.bonus_transactions || [];
+        state.shop_logs = d.shop_logs || [];
+        state.dirtyOrders.clear(); state.deletedOrders.clear();
+        state.dirtyProducts.clear(); state.deletedProducts.clear();
+        state.dirtyCategories.clear();
+        updateSaveBtn();
+        renderTabs();
+        renderActive();
+        $("#statusMsg").textContent = `Загружено: ${state.orders.length} зак. · ${state.products.length} тов. · ${state.users.length} кл. · ${state.shop_logs.length} логов · Курс USD/BYN: ${state.settings.usdt_byn_rate || "—"}`;
+      } catch (e) {
+        $("#sheetWrap").innerHTML = `<div class="center-msg"><div style="font-size:32px">⚠️</div><b>Не удалось загрузить таблицу</b><div>${esc(e.message)}</div><div style="font-size:12px">Попробуйте заново нажать «📊 Открыть Excel» в боте.</div></div>`;
+        $("#statusMsg").textContent = "Ошибка загрузки";
+      }
+    }
+
+    const TABS = [
+      { id: "summary", label: "📊 Сводка" },
+      { id: "orders", label: "🛒 Заказы", cnt: () => state.orders.length },
+      { id: "items", label: "🧾 Позиции", cnt: () => state.orders.reduce((s, o) => s + (o.items || []).length, 0) },
+      { id: "minsk", label: "📦 Минск", cnt: () => state.products.filter((p) => p.warehouse !== "borisov").length },
+      { id: "borisov", label: "📦 Борисов", cnt: () => state.products.filter((p) => p.warehouse === "borisov").length },
+      { id: "cats", label: "🗂 Категории", cnt: () => state.categories.length },
+      { id: "users", label: "👥 Клиенты", cnt: () => state.users.length },
+      { id: "bonus", label: "🎁 Бонусы", cnt: () => state.bonus_transactions.length },
+      { id: "logs", label: "📜 Логи", cnt: () => state.shop_logs.length },
+    ];
+
+    function renderTabs() {
+      $("#tabBar").innerHTML = TABS.map((t) => `
+        <button class="sheet-tab ${state.activeTab === t.id ? "active" : ""}" data-tab="${t.id}" type="button">
+          ${t.label}${t.cnt ? `<span class="cnt">(${t.cnt()})</span>` : ""}
+        </button>`).join("");
+      document.querySelectorAll(".sheet-tab").forEach((b) => {
+        b.onclick = () => {
+          state.activeTab = b.dataset.tab;
+          state.sortCol = null;
+          renderTabs();
+          renderActive();
+        };
+      });
+    }
+
+    function catName(id) {
+      const c = state.categories.find((x) => Number(x.id) === Number(id));
+      return c ? c.name : "";
+    }
+
+    function renderSummary() {
+      const valid = state.orders.filter((o) => o.status !== "cancelled");
+      const revAll = valid.reduce((s, o) => s + Number(o.total || 0), 0) / 100;
+      const revM = valid.filter((o) => o.warehouse !== "borisov").reduce((s, o) => s + Number(o.total || 0), 0) / 100;
+      const revB = valid.filter((o) => o.warehouse === "borisov").reduce((s, o) => s + Number(o.total || 0), 0) / 100;
+      const activeCnt = state.orders.filter((o) => o.status === "new" || o.status === "confirmed").length;
+      const doneCnt = state.orders.filter((o) => o.status === "done").length;
+      const cancelCnt = state.orders.filter((o) => o.status === "cancelled").length;
+      const bonusUsed = valid.reduce((s, o) => s + Number(o.bonus_used || 0), 0) / 100;
+      const refSum = state.orders.reduce((s, o) => s + Number(o.referral_reward_cents || 0), 0) / 100;
+
+      const pM = state.products.filter((p) => p.warehouse !== "borisov");
+      const pB = state.products.filter((p) => p.warehouse === "borisov");
+      const sVal = (arr) => arr.reduce((s, p) => s + (p.stock != null ? Number(p.stock) * (Number(p.price || 0) / 100) : 0), 0);
+      const sQty = (arr) => arr.reduce((s, p) => s + (p.stock != null ? Number(p.stock) : 0), 0);
+      const ptsTotal = state.users.reduce((s, u) => s + Number(u.bonus_points_cents || 0), 0) / 100;
+
+      $("#sheetWrap").innerHTML = `
+        <div class="summary-grid">
+          <div class="kpi"><div class="kpi-label">💰 Выручка всего (без отмен)</div><div class="kpi-val accent">${revAll.toFixed(2)} BYN</div><div class="kpi-sub">Активных: ${activeCnt} · Вып.: ${doneCnt} · Отм.: ${cancelCnt}</div></div>
+          <div class="kpi"><div class="kpi-label">📍 Выручка Минск</div><div class="kpi-val green">${revM.toFixed(2)} BYN</div><div class="kpi-sub">Остаток: ${sQty(pM)} шт (${sVal(pM).toFixed(2)} BYN)</div></div>
+          <div class="kpi"><div class="kpi-label">📍 Выручка Борисов</div><div class="kpi-val green">${revB.toFixed(2)} BYN</div><div class="kpi-sub">Остаток: ${sQty(pB)} шт (${sVal(pB).toFixed(2)} BYN)</div></div>
+          <div class="kpi"><div class="kpi-label">💵 Курс USD / BYN</div><div class="kpi-val">${esc(state.settings.usdt_byn_rate || "—")}</div><div class="kpi-sub">Источник: ${esc(state.settings.usd_byn_rate_source || "auto")}</div></div>
+          <div class="kpi"><div class="kpi-label">🎁 Оплачено баллами</div><div class="kpi-val">${bonusUsed.toFixed(2)} BYN</div><div class="kpi-sub">Реф. начислено: ${refSum.toFixed(2)} BYN</div></div>
+          <div class="kpi"><div class="kpi-label">👥 Клиенты и баллы</div><div class="kpi-val">${state.users.length}</div><div class="kpi-sub">Баланс баллов у всех: ${ptsTotal.toFixed(2)} BYN</div></div>
+          <div class="kpi"><div class="kpi-label">📦 Позиций товаров</div><div class="kpi-val">${state.products.length}</div><div class="kpi-sub">Минск: ${pM.length} · Борисов: ${pB.length} · Кат.: ${state.categories.length}</div></div>
+          <div class="kpi"><div class="kpi-label">🚚 Доставка</div><div class="kpi-val" style="font-size:15px">Минск: ${state.settings.delivery_enabled_minsk === "false" ? "ВЫКЛ" : "ВКЛ"} · Бор.: ${state.settings.delivery_enabled_borisov === "false" ? "ВЫКЛ" : "ВКЛ"}</div><div class="kpi-sub">Редактируется в настройках магазина</div></div>
+        </div>
+        <div style="padding:0 16px 18px;color:var(--ink-soft);font-size:12.5px">
+          💡 Переключайся на вкладки внизу (<b>Заказы</b>, <b>Минск</b>, <b>Борисов</b>, <b>Категории</b>), меняй любые ячейки прямо тут, добавляй или удаляй строки, а потом жми <b>«💾 Сохранить»</b> вверху — всё сразу улетит в базу магазина! Кнопка <b>«📥 Скачать .xlsx»</b> выгрузит полный Excel-файл с формулами.
+        </div>`;
+    }
+
+    function matchesSearch(objStr) {
+      const q = state.search.trim().toLowerCase();
+      return !q || objStr.toLowerCase().includes(q);
+    }
+
+    function renderOrdersGrid() {
+      const rows = state.orders.filter((o) => {
+        if (state.whFilter !== "all" && (o.warehouse || "minsk") !== state.whFilter) return false;
+        if (state.stFilter !== "all" && o.status !== state.stFilter) return false;
+        const txt = `${o.id} ${o.name} ${o.username} ${o.phone} ${o.address} ${o.comment} ${(o.items || []).map((i) => i.name).join(" ")}`;
+        return matchesSearch(txt);
+      });
+
+      const headers = ["№", "Дата", "Склад", "Статус", "Оплата", "Имя", "Телефон", "Получение", "Адрес", "Товары", "Сумма", "Баллы", "Доставка", "Итого", "Комментарий", "Действия"];
+      const letRow = `<th class="corner"></th>` + headers.map((_, i) => `<th class="col-let">${colLetter(i)}</th>`).join("");
+      const hdrRow = `<th class="corner">#</th>` + headers.map((h) => `<th>${h}</th>`).join("");
+
+      const body = rows.map((o, idx) => {
+        const isNew = Number(o.id) < 0;
+        const isDirty = state.dirtyOrders.has(o.id);
+        const cls = isNew ? "row-new" : (isDirty ? "row-dirty" : "");
+        const itemsTxt = (o.items || []).map((i) => `${i.name} ×${i.qty} (${moneyNum(i.price)}р)`).join("; ");
+        return `
+        <tr class="${cls}" data-oid="${o.id}">
+          <th class="row-num">${idx + 1}</th>
+          <td><div class="cell-ro num bold">${isNew ? "NEW" : o.id}</div></td>
+          <td><div class="cell-ro">${esc(fmtDate(o.created_at))}</div></td>
+          <td>
+            <select class="cell-sel" data-f="warehouse">
+              <option value="minsk" ${o.warehouse !== "borisov" ? "selected" : ""}>minsk</option>
+              <option value="borisov" ${o.warehouse === "borisov" ? "selected" : ""}>borisov</option>
+            </select>
+          </td>
+          <td class="badge-${esc(o.status)}">
+            <select class="cell-sel" data-f="status" style="font-weight:700">
+              <option value="new" ${o.status === "new" ? "selected" : ""}>new</option>
+              <option value="confirmed" ${o.status === "confirmed" ? "selected" : ""}>confirmed</option>
+              <option value="done" ${o.status === "done" ? "selected" : ""}>done</option>
+              <option value="cancelled" ${o.status === "cancelled" ? "selected" : ""}>cancelled</option>
+            </select>
+          </td>
+          <td>
+            <select class="cell-sel" data-f="payment_method">
+              <option value="cash" ${o.payment_method !== "usdt_ton" ? "selected" : ""}>cash</option>
+              <option value="usdt_ton" ${o.payment_method === "usdt_ton" ? "selected" : ""}>usdt_ton</option>
+            </select>
+          </td>
+          <td><input class="cell-in" style="min-width:120px" data-f="name" value="${esc(o.name || "")}"></td>
+          <td><input class="cell-in" style="min-width:130px" data-f="phone" value="${esc(o.phone || "")}"></td>
+          <td>
+            <select class="cell-sel" data-f="delivery_type">
+              <option value="pickup" ${o.delivery_type !== "delivery" ? "selected" : ""}>pickup</option>
+              <option value="delivery" ${o.delivery_type === "delivery" ? "selected" : ""}>delivery</option>
+            </select>
+          </td>
+          <td><input class="cell-in" style="min-width:160px" data-f="address" value="${esc(o.address || "")}"></td>
+          <td>
+            <div style="display:flex;align-items:center;gap:4px;padding:0 4px">
+              <div class="cell-ro" style="max-width:210px;flex:1" title="${esc(itemsTxt)}">${esc(itemsTxt || "—")}</div>
+              <button class="icon-btn" data-edit-items="${o.id}" type="button" title="Изменить позиции и цены">✏️</button>
+            </div>
+          </td>
+          <td><input class="cell-in num" style="width:78px" type="number" step="0.01" data-money="subtotal" value="${moneyNum(o.subtotal).toFixed(2)}"></td>
+          <td><input class="cell-in num" style="width:72px" type="number" step="0.01" data-money="bonus_used" value="${moneyNum(o.bonus_used).toFixed(2)}"></td>
+          <td><input class="cell-in num" style="width:72px" type="number" step="0.01" data-money="delivery_fee" value="${moneyNum(o.delivery_fee).toFixed(2)}"></td>
+          <td><div class="cell-ro num bold" data-tot="${o.id}">${moneyNum(o.total).toFixed(2)}</div></td>
+          <td><input class="cell-in" style="min-width:140px" data-f="comment" value="${esc(o.comment || "")}"></td>
+          <td><div class="act-cell"><button class="icon-btn del" data-del-ord="${o.id}" type="button" title="Удалить заказ">🗑</button></div></td>
+        </tr>`;
+      }).join("");
+
+      $("#sheetWrap").innerHTML = `<table class="grid"><thead><tr>${letRow}</tr><tr class="hdr-row">${hdrRow}</tr></thead><tbody>${body || `<tr><td colspan="${headers.length + 1}" style="padding:20px;text-align:center;color:var(--ink-soft)">Заказов нет — нажмите «➕ Строка», чтобы добавить</td></tr>`}</tbody></table>`;
+
+      $("#sheetWrap").querySelectorAll("tr[data-oid]").forEach((tr) => {
+        const oid = Number(tr.dataset.oid);
+        const o = state.orders.find((x) => Number(x.id) === oid);
+        if (!o) return;
+        tr.querySelectorAll("[data-f]").forEach((el) => {
+          el.oninput = el.onchange = () => {
+            o[el.dataset.f] = el.value;
+            if (el.dataset.f === "status") el.parentElement.className = `badge-${el.value}`;
+            state.dirtyOrders.add(oid);
+            tr.classList.add(oid < 0 ? "row-new" : "row-dirty");
+            updateSaveBtn();
+          };
+        });
+        tr.querySelectorAll("[data-money]").forEach((el) => {
+          el.oninput = () => {
+            o[el.dataset.money] = toCents(el.value);
+            o.total = Math.max(0, Number(o.subtotal || 0) - Number(o.bonus_used || 0) + Number(o.delivery_fee || 0));
+            const tEl = tr.querySelector(`[data-tot="${oid}"]`);
+            if (tEl) tEl.textContent = moneyNum(o.total).toFixed(2);
+            state.dirtyOrders.add(oid);
+            tr.classList.add(oid < 0 ? "row-new" : "row-dirty");
+            updateSaveBtn();
+          };
+        });
+      });
+
+      $("#sheetWrap").querySelectorAll("[data-edit-items]").forEach((b) => {
+        b.onclick = () => openOrderItemsModal(Number(b.dataset.editItems));
+      });
+      $("#sheetWrap").querySelectorAll("[data-del-ord]").forEach((b) => {
+        b.onclick = () => {
+          const oid = Number(b.dataset.delOrd);
+          if (!confirm(`Удалить заказ ${oid < 0 ? "(новый)" : "№" + oid}?`)) return;
+          state.orders = state.orders.filter((x) => Number(x.id) !== oid);
+          state.dirtyOrders.delete(oid);
+          if (oid > 0) state.deletedOrders.add(oid);
+          updateSaveBtn();
+          renderTabs();
+          renderOrdersGrid();
+          showToast("Строка помечена к удалению — нажмите «💾 Сохранить»");
+        };
+      });
+    }
+
+    function renderProductsGrid(wh) {
+      const rows = state.products.filter((p) => (p.warehouse === "borisov" ? "borisov" : "minsk") === wh && matchesSearch(`${p.id} ${catName(p.category_id)} ${p.name} ${p.description}`));
+      const headers = ["ID", "Категория", "Название / Вкус", "Цена (BYN)", "Остаток", "Стоимость", "В наличии", "Описание", "Действия"];
+      const letRow = `<th class="corner"></th>` + headers.map((_, i) => `<th class="col-let">${colLetter(i)}</th>`).join("");
+      const hdrRow = `<th class="corner">#</th>` + headers.map((h) => `<th>${h}</th>`).join("");
+
+      const catOpts = (selId) => state.categories.map((c) => `<option value="${c.id}" ${Number(c.id) === Number(selId) ? "selected" : ""}>${esc(c.name)}</option>`).join("");
+
+      const body = rows.map((p, idx) => {
+        const isNew = Number(p.id) < 0;
+        const cls = isNew ? "row-new" : (state.dirtyProducts.has(p.id) ? "row-dirty" : "");
+        const stVal = p.stock == null ? "" : p.stock;
+        const valSum = p.stock != null ? (Number(p.stock) * moneyNum(p.price)).toFixed(2) : "∞";
+        return `
+        <tr class="${cls}" data-pid="${p.id}">
+          <th class="row-num">${idx + 1}</th>
+          <td><div class="cell-ro num">${isNew ? "NEW" : p.id}</div></td>
+          <td><select class="cell-sel" data-pf="category_id" style="min-width:150px">${catOpts(p.category_id)}</select></td>
+          <td><input class="cell-in" style="min-width:210px" data-pf="name" value="${esc(p.name || "")}"></td>
+          <td><input class="cell-in num" style="width:86px" type="number" step="0.01" data-pm="price" value="${moneyNum(p.price).toFixed(2)}"></td>
+          <td><input class="cell-in num" style="width:76px" placeholder="∞" data-ps="stock" value="${esc(stVal)}"></td>
+          <td><div class="cell-ro num bold" data-pval="${p.id}">${valSum}</div></td>
+          <td class="${p.in_stock ? "badge-done" : "badge-cancelled"}">
+            <select class="cell-sel" data-pb="in_stock" style="font-weight:700">
+              <option value="1" ${p.in_stock ? "selected" : ""}>Да</option>
+              <option value="0" ${!p.in_stock ? "selected" : ""}>Нет</option>
+            </select>
+          </td>
+          <td><input class="cell-in" style="min-width:180px" data-pf="description" value="${esc(p.description || "")}"></td>
+          <td><div class="act-cell"><button class="icon-btn del" data-del-prod="${p.id}" type="button">🗑</button></div></td>
+        </tr>`;
+      }).join("");
+
+      $("#sheetWrap").innerHTML = `<table class="grid"><thead><tr>${letRow}</tr><tr class="hdr-row">${hdrRow}</tr></thead><tbody>${body || `<tr><td colspan="${headers.length + 1}" style="padding:20px;text-align:center;color:var(--ink-soft)">Товаров нет — нажмите «➕ Строка»</td></tr>`}</tbody></table>`;
+
+      $("#sheetWrap").querySelectorAll("tr[data-pid]").forEach((tr) => {
+        const pid = Number(tr.dataset.pid);
+        const p = state.products.find((x) => Number(x.id) === pid);
+        if (!p) return;
+        const mark = () => { state.dirtyProducts.add(pid); tr.classList.add(pid < 0 ? "row-new" : "row-dirty"); updateSaveBtn(); };
+        const recalc = () => {
+          const el = tr.querySelector(`[data-pval="${pid}"]`);
+          if (el) el.textContent = p.stock != null ? (Number(p.stock) * moneyNum(p.price)).toFixed(2) : "∞";
+        };
+        tr.querySelectorAll("[data-pf]").forEach((el) => {
+          el.oninput = el.onchange = () => {
+            p[el.dataset.pf] = el.dataset.pf === "category_id" ? Number(el.value) : el.value;
+            mark();
+          };
+        });
+        tr.querySelectorAll("[data-pm]").forEach((el) => {
+          el.oninput = () => { p.price = toCents(el.value); recalc(); mark(); };
+        });
+        tr.querySelectorAll("[data-ps]").forEach((el) => {
+          el.oninput = () => {
+            const v = el.value.trim();
+            p.stock = v === "" || v === "∞" ? null : Math.max(0, Math.floor(Number(v) || 0));
+            recalc(); mark();
+          };
+        });
+        tr.querySelectorAll("[data-pb]").forEach((el) => {
+          el.onchange = () => {
+            p.in_stock = el.value === "1";
+            el.parentElement.className = p.in_stock ? "badge-done" : "badge-cancelled";
+            mark();
+          };
+        });
+      });
+
+      $("#sheetWrap").querySelectorAll("[data-del-prod]").forEach((b) => {
+        b.onclick = () => {
+          const pid = Number(b.dataset.delProd);
+          if (!confirm("Удалить этот товар?")) return;
+          state.products = state.products.filter((x) => Number(x.id) !== pid);
+          state.dirtyProducts.delete(pid);
+          if (pid > 0) state.deletedProducts.add(pid);
+          updateSaveBtn();
+          renderTabs();
+          renderProductsGrid(wh);
+        };
+      });
+    }
+
+    function renderCatsGrid() {
+      const headers = ["ID", "Название", "Порядок", "Минск (шт)", "Борисов (шт)"];
+      const letRow = `<th class="corner"></th>` + headers.map((_, i) => `<th class="col-let">${colLetter(i)}</th>`).join("");
+      const hdrRow = `<th class="corner">#</th>` + headers.map((h) => `<th>${h}</th>`).join("");
+      const body = state.categories.filter((c) => matchesSearch(`${c.id} ${c.name}`)).map((c, idx) => {
+        const isNew = Number(c.id) < 0;
+        const mCnt = state.products.filter((p) => Number(p.category_id) === Number(c.id) && p.warehouse !== "borisov").length;
+        const bCnt = state.products.filter((p) => Number(p.category_id) === Number(c.id) && p.warehouse === "borisov").length;
+        return `
+        <tr class="${isNew ? "row-new" : (state.dirtyCategories.has(c.id) ? "row-dirty" : "")}" data-cid="${c.id}">
+          <th class="row-num">${idx + 1}</th>
+          <td><div class="cell-ro num">${isNew ? "NEW" : c.id}</div></td>
+          <td><input class="cell-in" style="min-width:240px" data-cf="name" value="${esc(c.name || "")}"></td>
+          <td><input class="cell-in num" style="width:90px" type="number" data-cf="sort_order" value="${Number(c.sort_order || 0)}"></td>
+          <td><div class="cell-ro num">${mCnt}</div></td>
+          <td><div class="cell-ro num">${bCnt}</div></td>
+        </tr>`;
+      }).join("");
+      $("#sheetWrap").innerHTML = `<table class="grid"><thead><tr>${letRow}</tr><tr class="hdr-row">${hdrRow}</tr></thead><tbody>${body}</tbody></table>`;
+      $("#sheetWrap").querySelectorAll("tr[data-cid]").forEach((tr) => {
+        const cid = Number(tr.dataset.cid);
+        const c = state.categories.find((x) => Number(x.id) === cid);
+        tr.querySelectorAll("[data-cf]").forEach((el) => {
+          el.oninput = () => {
+            c[el.dataset.cf] = el.dataset.cf === "sort_order" ? Number(el.value || 0) : el.value;
+            state.dirtyCategories.add(cid);
+            tr.classList.add(cid < 0 ? "row-new" : "row-dirty");
+            updateSaveBtn();
+          };
+        });
+      });
+    }
+
+    function renderReadOnlyTable(headers, rowsData) {
+      const letRow = `<th class="corner"></th>` + headers.map((_, i) => `<th class="col-let">${colLetter(i)}</th>`).join("");
+      const hdrRow = `<th class="corner">#</th>` + headers.map((h) => `<th>${h}</th>`).join("");
+      const body = rowsData.map((r, idx) =>
+        `<tr><th class="row-num">${idx + 1}</th>${r.map((c) => {
+          const isObj = c && typeof c === "object";
+          const txt = isObj ? c.v : c;
+          const cls = isObj ? c.cls || "" : "";
+          return `<td><div class="cell-ro ${cls}" title="${esc(txt)}">${esc(txt)}</div></td>`;
+        }).join("")}</tr>`).join("");
+      $("#sheetWrap").innerHTML = `<table class="grid"><thead><tr>${letRow}</tr><tr class="hdr-row">${hdrRow}</tr></thead><tbody>${body || `<tr><td colspan="${headers.length + 1}" style="padding:20px;text-align:center;color:var(--ink-soft)">Записей нет</td></tr>`}</tbody></table>`;
+    }
+
+    function renderActive() {
+      const tab = state.activeTab;
+      $("#whFilter").style.display = tab === "orders" ? "" : "none";
+      $("#stFilter").style.display = tab === "orders" ? "" : "none";
+      $("#addRowBtn").style.display = ["orders", "minsk", "borisov", "cats"].includes(tab) ? "" : "none";
+
+      if (tab === "summary") return renderSummary();
+      if (tab === "orders") return renderOrdersGrid();
+      if (tab === "minsk") return renderProductsGrid("minsk");
+      if (tab === "borisov") return renderProductsGrid("borisov");
+      if (tab === "cats") return renderCatsGrid();
+      if (tab === "items") {
+        const list = [];
+        for (const o of state.orders) {
+          for (const it of (o.items || [])) {
+            const s = `${o.id} ${it.name} ${o.warehouse} ${o.status}`;
+            if (!matchesSearch(s)) continue;
+            list.push([
+              { v: o.id, cls: "num bold" },
+              fmtDate(o.created_at),
+              o.warehouse || "minsk",
+              o.status,
+              { v: it.name, cls: "wrap" },
+              { v: moneyNum(it.price).toFixed(2), cls: "num" },
+              { v: it.qty, cls: "num" },
+              { v: (moneyNum(it.price) * Number(it.qty || 1)).toFixed(2), cls: "num bold" },
+            ]);
+          }
+        }
+        return renderReadOnlyTable(["№ Заказа", "Дата", "Склад", "Статус", "Название / Вкус", "Цена (BYN)", "Кол-во", "Сумма (BYN)"], list);
+      }
+      if (tab === "users") {
+        const rows = state.users.filter((u) => matchesSearch(`${u.user_id} ${u.first_name} ${u.username} ${u.referral_code}`)).map((u) => {
+          const spent = state.orders.filter((o) => Number(o.user_id) === Number(u.user_id) && o.status !== "cancelled").reduce((s, o) => s + Number(o.total || 0), 0) / 100;
+          const cnt = state.orders.filter((o) => Number(o.user_id) === Number(u.user_id)).length;
+          const inv = state.users.filter((x) => Number(x.referred_by) === Number(u.user_id)).length;
+          return [
+            { v: u.user_id, cls: "num" },
+            u.first_name || "",
+            u.username ? `@${u.username}` : "",
+            u.warehouse || "",
+            u.referral_code || "",
+            { v: moneyNum(u.bonus_points_cents).toFixed(2), cls: "num bold" },
+            { v: inv, cls: "num" },
+            { v: cnt, cls: "num" },
+            { v: spent.toFixed(2), cls: "num" },
+            fmtDate(u.created_at),
+          ];
+        });
+        return renderReadOnlyTable(["User ID", "Имя", "Username", "Склад", "Реф. код", "Баллы (BYN)", "Пригласил", "Заказов", "Потрачено (BYN)", "Регистрация"], rows);
+      }
+      if (tab === "bonus") {
+        const rows = state.bonus_transactions.filter((b) => matchesSearch(`${b.user_id} ${b.order_id} ${b.tx_type} ${b.note}`)).map((b) => [
+          { v: b.id, cls: "num" },
+          fmtDate(b.created_at),
+          { v: b.user_id, cls: "num" },
+          { v: b.order_id || "", cls: "num" },
+          b.tx_type,
+          { v: moneyNum(b.amount_cents).toFixed(2), cls: "num bold" },
+          { v: b.note || "", cls: "wrap" },
+        ]);
+        return renderReadOnlyTable(["ID", "Дата", "User ID", "Заказ №", "Тип", "Сумма (BYN)", "Примечание"], rows);
+      }
+      if (tab === "logs") {
+        const rows = state.shop_logs.filter((l) => matchesSearch(`${l.level} ${l.category} ${l.order_id} ${l.message}`)).map((l) => [
+          { v: l.id, cls: "num" },
+          fmtDate(l.created_at),
+          l.level,
+          l.category,
+          { v: l.order_id || "", cls: "num" },
+          { v: l.message || "", cls: "wrap" },
+        ]);
+        return renderReadOnlyTable(["ID", "Дата", "Уровень", "Категория", "Заказ №", "Сообщение"], rows);
+      }
+    }
+
+    function openOrderItemsModal(oid) {
+      const o = state.orders.find((x) => Number(x.id) === oid);
+      if (!o) return;
+      const items = (o.items || []).map((it) => ({ ...it }));
+      if (!items.length) items.push({ product_id: null, name: "", price: 2000, qty: 1 });
+
+      $("#omTitle").textContent = `Позиции заказа ${oid < 0 ? "(новый)" : "№" + oid}`;
+      const renderItems = () => {
+        const sumCents = items.reduce((s, it) => s + Number(it.price || 0) * Number(it.qty || 1), 0);
+        const totCents = Math.max(0, sumCents - Number(o.bonus_used || 0) + Number(o.delivery_fee || 0));
+        $("#omBody").innerHTML = `
+          <div style="font-size:12px;color:var(--ink-soft);margin-bottom:8px">Редактируй названия, цены (в BYN) и количество. При сохранении сумма заказа пересчитается автоматически.</div>
+          <div class="item-row" style="margin-bottom:4px">
+            <div class="lbl-sm">Название / Вкус</div><div class="lbl-sm">Цена BYN</div><div class="lbl-sm">Кол-во</div><div></div>
+          </div>
+          ${items.map((it, idx) => `
+            <div class="item-row" data-i="${idx}">
+              <input data-k="name" value="${esc(it.name || "")}" placeholder="Название">
+              <input data-k="price" type="number" step="0.01" min="0" value="${moneyNum(it.price).toFixed(2)}">
+              <input data-k="qty" type="number" min="1" max="999" value="${Number(it.qty || 1)}">
+              <button class="icon-btn del" data-rm="${idx}" type="button">✕</button>
+            </div>`).join("")}
+          <button id="omAddItem" class="filter-pill" type="button" style="width:100%;padding:7px;font-weight:700;margin-top:4px">➕ Добавить позицию</button>`;
+        $("#omLiveTotal").textContent = `Товары: ${moneyNum(sumCents).toFixed(2)} · Итого: ${moneyNum(totCents).toFixed(2)} BYN`;
+
+        $("#omBody").querySelectorAll("[data-i]").forEach((row) => {
+          const i = Number(row.dataset.i);
+          row.querySelectorAll("input").forEach((inp) => {
+            inp.oninput = () => {
+              if (inp.dataset.k === "name") items[i].name = inp.value;
+              if (inp.dataset.k === "price") items[i].price = toCents(inp.value);
+              if (inp.dataset.k === "qty") items[i].qty = Math.max(1, Math.floor(Number(inp.value) || 1));
+              const sc = items.reduce((s, it) => s + Number(it.price || 0) * Number(it.qty || 1), 0);
+              const tc = Math.max(0, sc - Number(o.bonus_used || 0) + Number(o.delivery_fee || 0));
+              $("#omLiveTotal").textContent = `Товары: ${moneyNum(sc).toFixed(2)} · Итого: ${moneyNum(tc).toFixed(2)} BYN`;
+            };
+          });
+          row.querySelector("[data-rm]").onclick = () => {
+            if (items.length <= 1) return showToast("Нужна хотя бы 1 позиция");
+            items.splice(i, 1);
+            renderItems();
+          };
+        });
+        $("#omAddItem").onclick = () => { items.push({ product_id: null, name: "", price: 2000, qty: 1 }); renderItems(); };
+      };
+      renderItems();
+      $("#orderModalBg").classList.add("open");
+      $("#omClose").onclick = $("#omCancel").onclick = () => $("#orderModalBg").classList.remove("open");
+      $("#omApply").onclick = () => {
+        const clean = items.filter((it) => String(it.name || "").trim().length > 0);
+        if (!clean.length) return showToast("Укажите хотя бы 1 позицию с названием");
+        o.items = clean;
+        o.subtotal = clean.reduce((s, it) => s + Number(it.price || 0) * Number(it.qty || 1), 0);
+        o.total = Math.max(0, o.subtotal - Number(o.bonus_used || 0) + Number(o.delivery_fee || 0));
+        state.dirtyOrders.add(oid);
+        updateSaveBtn();
+        $("#orderModalBg").classList.remove("open");
+        renderOrdersGrid();
+        showToast("Позиции обновлены — нажмите «💾 Сохранить»");
+      };
+    }
+
+    $("#addRowBtn").onclick = () => {
+      const tab = state.activeTab;
+      if (tab === "orders") {
+        const id = state.tempSeq--;
+        state.orders.unshift({
+          id, user_id: 0, name: "Новый клиент", username: "", phone: "+375",
+          warehouse: state.whFilter === "borisov" ? "borisov" : "minsk",
+          status: "new", payment_method: "cash", payment_status: "unpaid",
+          delivery_type: "pickup", address: "", comment: "",
+          subtotal: 2000, bonus_used: 0, delivery_fee: 0, total: 2000,
+          created_at: Math.floor(Date.now() / 1000),
+          items: [{ product_id: null, name: "Товар", price: 2000, qty: 1 }],
+        });
+        state.dirtyOrders.add(id);
+        updateSaveBtn();
+        renderTabs();
+        renderOrdersGrid();
+        showToast("Добавлен новый заказ — отредактируйте и нажмите «💾 Сохранить»");
+      } else if (tab === "minsk" || tab === "borisov") {
+        const id = state.tempSeq--;
+        state.products.unshift({
+          id, category_id: state.categories[0]?.id || 1, name: "Новый товар", price: 2000,
+          stock: 1, warehouse: tab, in_stock: true, description: "",
+        });
+        state.dirtyProducts.add(id);
+        updateSaveBtn();
+        renderTabs();
+        renderProductsGrid(tab);
+      } else if (tab === "cats") {
+        const id = state.tempSeq--;
+        state.categories.push({ id, name: "Новая категория", sort_order: state.categories.length + 1 });
+        state.dirtyCategories.add(id);
+        updateSaveBtn();
+        renderTabs();
+        renderCatsGrid();
+      }
+    };
+
+    $("#saveBtn").onclick = async () => {
+      if (dirtyCount() === 0) return showToast("Несохранённых изменений нет");
+      if (IS_DEMO) {
+        state.dirtyOrders.clear(); state.deletedOrders.clear();
+        state.dirtyProducts.clear(); state.deletedProducts.clear();
+        state.dirtyCategories.clear();
+        updateSaveBtn();
+        renderActive();
+        showToast("Сохранено (демо-режим) ✅");
+        return;
+      }
+      const payload = {
+        categories_upsert: Array.from(state.dirtyCategories).map((id) => state.categories.find((c) => Number(c.id) === id)).filter(Boolean).map((c) => ({ ...c, id: c.id > 0 ? c.id : undefined })),
+        products_upsert: Array.from(state.dirtyProducts).map((id) => state.products.find((p) => Number(p.id) === id)).filter(Boolean).map((p) => ({ ...p, id: p.id > 0 ? p.id : undefined })),
+        products_delete: Array.from(state.deletedProducts),
+        orders_upsert: Array.from(state.dirtyOrders).map((id) => state.orders.find((o) => Number(o.id) === id)).filter(Boolean).map((o) => ({ ...o, id: o.id > 0 ? o.id : undefined })),
+        orders_delete: Array.from(state.deletedOrders),
+      };
+      try {
+        $("#statusMsg").textContent = "Сохраняю изменения в Supabase…";
+        const res = await fetch(`${API_URL}?action=bulk-save`, {
+          method: "POST",
+          headers: apiHeaders({ "Content-Type": "application/json" }),
+          body: JSON.stringify(payload),
+        });
+        if (!res.ok) throw new Error((await res.text()) || `HTTP ${res.status}`);
+        const d = await res.json();
+        if (d.errors && d.errors.length) {
+          showToast(`Сохранено с предупреждениями (${d.errors.length}) ⚠️`);
+          alert("Ошибки при сохранении:\n" + d.errors.join("\n"));
+        } else {
+          showToast("Все изменения сохранены в магазин ✅");
+        }
+        await loadData();
+      } catch (e) {
+        showToast("Ошибка сохранения: " + e.message);
+        $("#statusMsg").textContent = "Ошибка сохранения: " + e.message;
+      }
+    };
+
+    $("#dlXlsxBtn").onclick = async () => {
+      if (IS_DEMO) return showToast("В демо-режиме скачивание .xlsx доступно в реальной таблице");
+      try {
+        showToast("Готовлю .xlsx файл (9 листов)…");
+        const res = await fetch(`${API_URL}?token=${encodeURIComponent(TOKEN)}`, { method: "GET", headers: apiHeaders() });
+        if (!res.ok) throw new Error((await res.text()) || `HTTP ${res.status}`);
+        const blob = await res.blob();
+        const disp = res.headers.get("Content-Disposition") || "";
+        const m = disp.match(/filename="?([^";]+)"?/i);
+        const filename = m ? m[1] : `nakano_cloud_${new Date().toISOString().slice(0, 10)}.xlsx`;
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(blob);
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        showToast(`Скачано: ${filename} 📊`);
+      } catch (e) {
+        showToast("Ошибка скачивания: " + e.message);
+      }
+    };
+
+    $("#reloadBtn").onclick = loadData;
+    $("#searchBox").oninput = (e) => { state.search = e.target.value; renderActive(); };
+    $("#whFilter").onchange = (e) => { state.whFilter = e.target.value; renderActive(); };
+    $("#stFilter").onchange = (e) => { state.stFilter = e.target.value; renderActive(); };
+
+    loadData();
+  </script>
+</body>
+</html>
