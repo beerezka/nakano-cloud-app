@@ -328,6 +328,7 @@ const subChips = $("#subChips");
 const catalogControls = $("#catalogControls");
 const searchInput = $("#searchInput");
 const searchClear = $("#searchClear");
+const bonusToolBtn = $("#bonusToolBtn");
 const favFilterBtn = $("#favFilterBtn");
 const luckyBtn = $("#luckyBtn");
 const sortBtn = $("#sortBtn");
@@ -822,19 +823,33 @@ function showToast(msg) {
 }
 
 function copyText(str, okMsg = "Скопировано 📋") {
-  navigator.clipboard?.writeText(String(str)).then(() => {
+  const val = String(str ?? "");
+  const fallback = () => {
+    try {
+      const ta = document.createElement("textarea");
+      ta.value = val;
+      ta.setAttribute("readonly", "");
+      ta.style.cssText = "position:fixed;top:0;left:0;opacity:0;pointer-events:none;";
+      document.body.appendChild(ta);
+      ta.focus();
+      ta.select();
+      ta.setSelectionRange(0, val.length);
+      document.execCommand("copy");
+      ta.remove();
+    } catch (_) {}
     haptic();
     playSfx("tap");
     showToast(okMsg);
-  }).catch(() => {
-    const ta = document.createElement("textarea");
-    ta.value = String(str);
-    document.body.appendChild(ta);
-    ta.select();
-    document.execCommand("copy");
-    ta.remove();
-    showToast(okMsg);
-  });
+  };
+  if (navigator.clipboard?.writeText) {
+    navigator.clipboard.writeText(val).then(() => {
+      haptic();
+      playSfx("tap");
+      showToast(okMsg);
+    }).catch(fallback);
+  } else {
+    fallback();
+  }
 }
 
 function money(cents) {
@@ -2152,7 +2167,7 @@ function renderSettingsStyleTab(box, curBride) {
                 <div class="addr-city">📍 ${T("city_minsk")} · Доставка: ${cfg.delivery_enabled_minsk ? "🟢 вкл" : "🔴 выкл"}</div>
                 <div class="addr-txt">${esc(pickupAddressFor("minsk"))}</div>
               </div>
-              <button class="copy-btn" data-copy-addr="minsk" type="button">📋</button>
+              <button class="copy-btn" data-copy-addr="minsk" type="button">📋 Скопировать</button>
             </div>`
           : ""
       }
@@ -2163,12 +2178,16 @@ function renderSettingsStyleTab(box, curBride) {
                 <div class="addr-city">📍 ${T("city_borisov")} · Доставка: ${cfg.delivery_enabled_borisov ? "🟢 вкл" : "🔴 выкл"}</div>
                 <div class="addr-txt">${esc(pickupAddressFor("borisov"))}</div>
               </div>
-              <button class="copy-btn" data-copy-addr="borisov" type="button">📋</button>
+              <button class="copy-btn" data-copy-addr="borisov" type="button">📋 Скопировать</button>
             </div>`
           : ""
       }
-      <div class="row" style="margin-top:8px"><span>${T("delivery")}</span><b>${cfg.delivery_fee ? money(cfg.delivery_fee) : T("free")}</b></div>
-      ${cfg.free_delivery_from ? `<div class="row"><span>Бесплатная доставка от</span><b>${money(cfg.free_delivery_from)}</b></div>` : ""}
+      ${
+        (cfg.delivery_enabled_minsk || cfg.delivery_enabled_borisov) && cfg.delivery_fee < 999000
+          ? `<div class="row" style="margin-top:8px"><span>${T("delivery")}</span><b>${cfg.delivery_fee ? money(cfg.delivery_fee) : T("free")}</b></div>
+             ${cfg.free_delivery_from && cfg.free_delivery_from < 999000 ? `<div class="row"><span>Бесплатная доставка от</span><b>${money(cfg.free_delivery_from)}</b></div>` : ""}`
+          : `<div class="row" style="margin-top:8px"><span>${T("delivery")}</span><b>${(!cfg.delivery_enabled_minsk && !cfg.delivery_enabled_borisov) ? "Отключена (самовывоз)" : "По договорённости"}</b></div>`
+      }
       <div class="row"><span>Курс USD (НБРБ)</span><b>${Number(cfg.usdt_byn_rate || 3.0152).toFixed(4)} ${esc(cfg.currency)}</b></div>
     </div>`;
 
@@ -2349,7 +2368,7 @@ function renderCart() {
                 <div class="addr-city">📍 ${T("pickup_at")} (${esc(cityTitle())})</div>
                 <div class="addr-txt">${esc(curPickupAddr)}</div>
               </div>
-              <button class="copy-btn" id="copyCartPickupBtn" type="button">📋</button>
+              <button class="copy-btn" id="copyCartPickupBtn" type="button">📋 Скопировать</button>
             </div>`
           : ""
       }
@@ -2370,7 +2389,7 @@ function renderCart() {
                 <button class="secondary" id="bonusMax" style="flex:1;padding:7px 8px;font-size:12px" type="button">Макс (${maxBonusAllowed})</button>
               </div>
             </div>`
-          : ""
+          : `<button id="cartOpenBonusBtn" class="secondary" style="width:100%;margin-top:10px;font-size:12.5px" type="button">🎁 Реферальный код и баллы (+9% с заказов друзей) →</button>`
       }
 
       <label>${T("pay_method")}</label>
@@ -2443,6 +2462,8 @@ function renderCart() {
 
   const copyPickup = $("#copyCartPickupBtn");
   if (copyPickup) copyPickup.onclick = () => copyText(curPickupAddr, `Адрес (${cityTitle()}) скопирован 📋`);
+  const openRefBtn = $("#cartOpenBonusBtn");
+  if (openRefBtn) openRefBtn.onclick = () => { syncFields(); openSettingsView("bonus"); };
   const bm = $("#bonusMinus"), bp = $("#bonusPlus"), bmx = $("#bonusMax"), bin = $("#bonusInput");
   if (bm) bm.onclick = () => { syncFields(); bonusUseRub = Math.max(0, bonusUseRub - 1); renderCart(); };
   if (bp) bp.onclick = () => { syncFields(); bonusUseRub = Math.min(maxBonusAllowed, bonusUseRub + 1); renderCart(); };
@@ -2540,10 +2561,11 @@ function renderDone(res) {
                 <div class="addr-city">📍 Самовывоз (${esc(city)})</div>
                 <div class="addr-txt">${esc(pickupAddressFor(res.warehouse || activeWarehouse))}</div>
               </div>
-              <button class="copy-btn" id="copyDonePickupBtn" type="button">📋</button>
+              <button class="copy-btn" id="copyDonePickupBtn" type="button">📋 Скопировать</button>
             </div>`
           : ""
       }
+      ${res.bonus_used > 0 ? `<div style="font-size:13px;font-weight:800;color:var(--ok);margin-bottom:10px">🎁 Списано баллов: −${money(res.bonus_used)}</div>` : ""}
 
       ${
         isCrypto
@@ -2853,6 +2875,20 @@ function openOrderEditorModal(order, parentBox) {
     qty: Number(i.qty || 1),
   }));
 
+  const calcTotals = (root) => {
+    let sub = 0;
+    items.forEach((it, idx) => {
+      const pr = Math.max(0, Math.round((Number(String(root.querySelector(`[data-oe-price="${idx}"]`)?.value || 0).replace(",", ".")) || 0) * 100));
+      const qt = Math.max(1, Math.floor(Number(root.querySelector(`[data-oe-qty="${idx}"]`)?.value || 1) || 1));
+      sub += pr * qt;
+    });
+    const fe = Math.max(0, Math.round((Number(String(root.querySelector("#oeFee")?.value || 0).replace(",", ".")) || 0) * 100));
+    const bn = Math.min(sub, Math.max(0, Math.round((Number(String(root.querySelector("#oeBonus")?.value || 0).replace(",", ".")) || 0) * 100)));
+    const tot = Math.max(0, sub - bn + fe);
+    const el = root.querySelector("#oeLiveTotal");
+    if (el) el.textContent = `${money(tot)} (тов. ${money(sub)} − баллы ${money(bn)} + дост. ${money(fe)})`;
+  };
+
   const renderBody = () => {
     const html = `
       <div id="oeItems">
@@ -2860,11 +2896,12 @@ function openOrderEditorModal(order, parentBox) {
           .map(
             (it, idx) => `
           <div class="edit-item-row" data-idx="${idx}">
+            <span class="edit-item-lbl">Название линейки / жижи</span>
             <input data-oe-name="${idx}" value="${esc(it.name)}" placeholder="Название линейки / жижи">
             <div class="edit-item-grid">
-              <input data-oe-price="${idx}" type="number" step="0.01" value="${(it.price / 100).toFixed(2).replace(/\.00$/, "")}" placeholder="Цена">
-              <input data-oe-qty="${idx}" type="number" step="1" min="1" value="${it.qty}" placeholder="Кол-во">
-              <button class="danger-btn" data-oe-del="${idx}" style="padding:8px 0" type="button">✕</button>
+              <div><span class="edit-item-lbl">Цена (${esc(cfg.currency)})</span><input data-oe-price="${idx}" type="number" step="0.01" value="${(it.price / 100).toFixed(2).replace(/\.00$/, "")}" placeholder="Цена"></div>
+              <div><span class="edit-item-lbl">Кол-во</span><input data-oe-qty="${idx}" type="number" step="1" min="1" value="${it.qty}" placeholder="Шт"></div>
+              <button class="danger-btn" data-oe-del="${idx}" style="padding:10px 0" type="button" title="Удалить">✕</button>
             </div>
           </div>`,
           )
@@ -2883,9 +2920,14 @@ function openOrderEditorModal(order, parentBox) {
       <label>Телефон</label><input id="oePhone" value="${esc(order.phone || "")}">
       <label>Адрес</label><input id="oeAddr" value="${esc(order.address || "")}">
       <label>Комментарий</label><textarea id="oeComment" rows="2">${esc(order.comment || "")}</textarea>
+      <div class="edit-live-total"><span>Итого:</span><span id="oeLiveTotal"></span></div>
       <button id="oeSave" class="primary" style="margin-top:12px" type="button">💾 Сохранить изменения заказа</button>`;
 
     openModal(`✏️ Редактирование заказа №${order.id}`, html, (root) => {
+      calcTotals(root);
+      root.querySelectorAll("[data-oe-price], [data-oe-qty], #oeFee, #oeBonus").forEach((inp) => {
+        inp.addEventListener("input", () => calcTotals(root));
+      });
       const readDraft = () => {
         items = items.map((it, idx) => ({
           ...it,
@@ -3925,6 +3967,14 @@ cartBtn.onclick = () => {
   playSfx("tap");
   renderCart();
 };
+
+if (bonusToolBtn) {
+  bonusToolBtn.onclick = () => {
+    haptic();
+    playSfx("tap");
+    openSettingsView("bonus");
+  };
+}
 
 if (favFilterBtn) {
   favFilterBtn.onclick = () => {
