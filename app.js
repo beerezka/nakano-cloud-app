@@ -2986,10 +2986,30 @@ function openOrderEditorModal(order, parentBox) {
   renderBody();
 }
 
+function getXlsxBase() {
+  const raw = (window.SHOP_CONFIG?.SUPABASE_URL || "").trim().replace(/\/+$/, "");
+  return raw ? `${raw}/functions/v1/export-xlsx` : "";
+}
+
 async function sendFullXlsxToTg() {
+  if (IS_DEMO) {
+    const r = await api("/admin/export-xlsx-tg", { method: "POST", body: "{}" });
+    showToast(`Отправлено в Telegram (демо): ${r.filename} (${r.orders_count} зак., ${r.products_count} тов.) 📊`);
+    return;
+  }
+  const url = getXlsxBase();
+  if (!url) return showToast("Сервер не настроен");
   try {
     showToast("Готовлю полную таблицу (.xlsx)…");
-    const r = await api("/admin/export-xlsx-tg", { method: "POST", body: "{}" });
+    const headers = { "Content-Type": "application/json", "X-Init-Data": tg?.initData || "" };
+    const anon = (window.SHOP_CONFIG?.SUPABASE_ANON_KEY || "").trim();
+    if (anon) {
+      headers.apikey = anon;
+      headers.Authorization = `Bearer ${anon}`;
+    }
+    const res = await fetch(`${url}?send=tg`, { method: "POST", headers, body: "{}" });
+    if (!res.ok) throw new Error((await res.text()) || `HTTP ${res.status}`);
+    const r = await res.json();
     showToast(`Отправлено в Telegram: ${r.filename} (${r.orders_count} зак., ${r.products_count} тов.) 📊`);
   } catch (e) {
     showToast(e.message || "Не удалось отправить таблицу");
@@ -2999,15 +3019,15 @@ async function sendFullXlsxToTg() {
 async function exportFullXlsx() {
   if (IS_DEMO) {
     try {
-      showToast("В демо-режиме таблица генерируется через сервер — отправляю демо-сводку CSV…");
+      showToast("В демо-режиме выгружаю демо-CSV…");
       await exportOrdersCsv();
     } catch (e) {
       showToast(e.message);
     }
     return;
   }
-  const base = getApiBase();
-  if (!base) return showToast("Сервер не настроен");
+  const url = getXlsxBase();
+  if (!url) return showToast("Сервер не настроен");
 
   try {
     showToast("Собираю полную таблицу Excel (.xlsx)…");
@@ -3017,7 +3037,7 @@ async function exportFullXlsx() {
       headers.apikey = anon;
       headers.Authorization = `Bearer ${anon}`;
     }
-    const res = await fetch(`${base}/admin/export-xlsx`, { method: "GET", headers });
+    const res = await fetch(url, { method: "GET", headers });
     if (!res.ok) throw new Error((await res.text()) || `HTTP ${res.status}`);
 
     const blob = await res.blob();
@@ -3026,20 +3046,24 @@ async function exportFullXlsx() {
     const filename = match ? match[1] : `nakano_cloud_${new Date().toISOString().slice(0, 10)}.xlsx`;
 
     const a = document.createElement("a");
-    const url = URL.createObjectURL(blob);
-    a.href = url;
+    const objUrl = URL.createObjectURL(blob);
+    a.href = objUrl;
     a.download = filename;
     document.body.appendChild(a);
     a.click();
     a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 5000);
+    setTimeout(() => URL.revokeObjectURL(objUrl), 5000);
 
-    // Telegram mobile WebViews often silently block blob downloads — also deliver to admin TG chat
+    // Telegram mobile WebViews often block blob downloads — also deliver to admin TG chat
     const plat = (tg?.platform || "").toLowerCase();
     if (plat === "ios" || plat === "android" || plat === "tdesktop" || plat === "macos") {
       try {
-        await api("/admin/export-xlsx-tg", { method: "POST", body: "{}" });
-        showToast("Готово! .xlsx скачан и продублирован в ваш Telegram 📊");
+        await fetch(`${url}?send=tg`, {
+          method: "POST",
+          headers: { ...headers, "Content-Type": "application/json" },
+          body: "{}",
+        });
+        showToast("Готово! .xlsx скачан и отправлен в ваш Telegram 📊");
         return;
       } catch {
         // non-fatal if download already worked
@@ -3724,8 +3748,19 @@ async function renderAdminStats(box) {
 
     $("#expLogsTgBtn").onclick = async () => {
       try {
-        const r = await api("/admin/export-logs", { method: "POST", body: "{}" });
-        showToast(`Отправлено в TG (${r.orders_count} зак., ${r.logs_count} логов) 📥`);
+        showToast("Отправляю .xlsx и логи в Telegram…");
+        const [rx, r] = await Promise.allSettled([
+          IS_DEMO ? api("/admin/export-xlsx-tg", { method: "POST", body: "{}" }) : sendFullXlsxToTg(),
+          api("/admin/export-logs", { method: "POST", body: "{}" }),
+        ]);
+        const okLogs = r.status === "fulfilled";
+        if (okLogs) {
+          showToast(`Отправлено в TG: .xlsx + логи (${r.value.orders_count} зак., ${r.value.logs_count} логов) 📊`);
+        } else if (rx.status === "fulfilled") {
+          showToast("Таблица (.xlsx) отправлена в Telegram 📊");
+        } else {
+          throw r.reason || new Error("Ошибка отправки");
+        }
       } catch (e) {
         showToast(e.message);
       }
