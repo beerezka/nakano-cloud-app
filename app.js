@@ -1064,6 +1064,7 @@ async function demoApi(route, opts = {}) {
   if (path === "/referral/apply") return { ok: true, code: body.code, referrer_name: "Демо-друг" };
   if (path === "/admin/order-edit") { const o = DEMO_DB.orders.find((x) => x.id === body.order_id); if (o) { o.items = body.items; o.subtotal = body.items.reduce((s, i) => s + i.price * i.qty, 0); o.delivery_fee = body.delivery_fee; o.total = Math.max(0, o.subtotal - (o.bonus_used || 0) + o.delivery_fee); } return { ok: true, order: o }; }
   if (path === "/admin/export-logs") return { ok: true, orders_count: DEMO_DB.orders.length, logs_count: 12 };
+  if (path === "/admin/export-xlsx-tg") return { ok: true, filename: `nakano_cloud_${new Date().toISOString().slice(0, 10)}.xlsx`, orders_count: DEMO_DB.orders.length, products_count: DEMO_DB.products.length, users_count: 12, logs_count: 8 };
   if (path === "/admin/reset-stats") return { ok: true, mode: body.mode, revenue_reset_at: Math.floor(Date.now() / 1000) };
   if (path === "/admin/refresh-rate") { cfg.usdt_byn_rate = 3.0152; cfg.usd_byn_rate_source = "nbrb_auto"; cfg.usd_byn_rate_updated_at = new Date().toISOString(); return { ok: true, rate: 3.0152, settings: cfg }; }
   if (path === "/confirm-age") { DEMO_DB.age_confirmed = true; return { ok: true }; }
@@ -2743,9 +2744,13 @@ async function renderAdminOrders(box) {
         <button data-of="active" class="${adm.orderFilter === "active" ? "active" : ""}" type="button">🔥 Активные</button>
         <button data-of="all" class="${adm.orderFilter === "all" ? "active" : ""}" type="button">🗃 Все заказы</button>
       </div>
-      <div style="display:flex;gap:8px">
+      <div style="display:flex;gap:8px;margin-bottom:6px">
         <button id="admReloadOrders" class="secondary" style="flex:1" type="button">🔄 Обновить</button>
-        <button id="admExportCsv" class="secondary" style="flex:1" type="button">📥 Скачать CSV</button>
+        <button id="admExportXlsx" class="primary" style="flex:1.45" type="button">📊 Таблица (.xlsx)</button>
+      </div>
+      <div style="display:flex;gap:8px">
+        <button id="admExportXlsxTg" class="secondary" style="flex:1;font-size:12.5px" type="button">📨 .xlsx в Telegram</button>
+        <button id="admExportCsv" class="secondary" style="flex:1;font-size:12.5px" type="button">📄 CSV заказы</button>
       </div>
     </div>
     <div id="admOrdersList"><div class="center">Загрузка…</div></div>`;
@@ -2765,6 +2770,8 @@ async function renderAdminOrders(box) {
     };
   });
   $("#admReloadOrders").onclick = () => renderAdminOrders(box);
+  $("#admExportXlsx").onclick = exportFullXlsx;
+  $("#admExportXlsxTg").onclick = sendFullXlsxToTg;
   $("#admExportCsv").onclick = exportOrdersCsv;
 
   try {
@@ -2977,6 +2984,76 @@ function openOrderEditorModal(order, parentBox) {
     });
   };
   renderBody();
+}
+
+async function sendFullXlsxToTg() {
+  try {
+    showToast("Готовлю полную таблицу (.xlsx)…");
+    const r = await api("/admin/export-xlsx-tg", { method: "POST", body: "{}" });
+    showToast(`Отправлено в Telegram: ${r.filename} (${r.orders_count} зак., ${r.products_count} тов.) 📊`);
+  } catch (e) {
+    showToast(e.message || "Не удалось отправить таблицу");
+  }
+}
+
+async function exportFullXlsx() {
+  if (IS_DEMO) {
+    try {
+      showToast("В демо-режиме таблица генерируется через сервер — отправляю демо-сводку CSV…");
+      await exportOrdersCsv();
+    } catch (e) {
+      showToast(e.message);
+    }
+    return;
+  }
+  const base = getApiBase();
+  if (!base) return showToast("Сервер не настроен");
+
+  try {
+    showToast("Собираю полную таблицу Excel (.xlsx)…");
+    const headers = { "X-Init-Data": tg?.initData || "" };
+    const anon = (window.SHOP_CONFIG?.SUPABASE_ANON_KEY || "").trim();
+    if (anon) {
+      headers.apikey = anon;
+      headers.Authorization = `Bearer ${anon}`;
+    }
+    const res = await fetch(`${base}/admin/export-xlsx`, { method: "GET", headers });
+    if (!res.ok) throw new Error((await res.text()) || `HTTP ${res.status}`);
+
+    const blob = await res.blob();
+    const disp = res.headers.get("Content-Disposition") || "";
+    const match = disp.match(/filename="?([^";]+)"?/i);
+    const filename = match ? match[1] : `nakano_cloud_${new Date().toISOString().slice(0, 10)}.xlsx`;
+
+    const a = document.createElement("a");
+    const url = URL.createObjectURL(blob);
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 5000);
+
+    // Telegram mobile WebViews often silently block blob downloads — also deliver to admin TG chat
+    const plat = (tg?.platform || "").toLowerCase();
+    if (plat === "ios" || plat === "android" || plat === "tdesktop" || plat === "macos") {
+      try {
+        await api("/admin/export-xlsx-tg", { method: "POST", body: "{}" });
+        showToast("Готово! .xlsx скачан и продублирован в ваш Telegram 📊");
+        return;
+      } catch {
+        // non-fatal if download already worked
+      }
+    }
+    showToast(`Скачано: ${filename} (9 листов, редактируемая) 📊`);
+  } catch (e) {
+    // Fallback: send straight via Telegram bot
+    try {
+      await sendFullXlsxToTg();
+    } catch {
+      showToast(e.message || "Ошибка выгрузки Excel");
+    }
+  }
 }
 
 async function exportOrdersCsv() {
@@ -3629,7 +3706,7 @@ async function renderAdminStats(box) {
           Событий в журнале: <b>${st.logs_count || 0}</b>
         </div>
         <div style="display:flex;flex-direction:column;gap:8px;margin-top:10px">
-          <button id="expLogsTgBtn" class="primary" type="button">📥 Выгрузить логи и заказы в Telegram</button>
+          <button id="expLogsTgBtn" class="primary" type="button">📊 Выгрузить таблицу (.xlsx) и логи в Telegram</button>
           <div style="display:flex;gap:8px">
             <button id="resetRevBtn" class="secondary" style="flex:1;font-size:12.5px" type="button">🔄 Сбросить выручку</button>
             <button id="clearLogsBtn" class="secondary" style="flex:1;font-size:12.5px" type="button">🗑 Очистить логи</button>
