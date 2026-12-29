@@ -128,7 +128,8 @@ const I18N = {
     back: "← Назад к витрине",
     settings_title: "Настройки",
     tab_orders: "📦 Заказы",
-    tab_style: "⚙️ Опции и стиль",
+    tab_style: "⚙️ Опции",
+    tab_bonus: "🎁 Бонусы",
     change_style: "🎨 Изменить стиль",
     choose_bride: "Выберите невесту (тема, звуки и спецэффекты)",
     orders_all: "Все",
@@ -227,7 +228,8 @@ const I18N = {
     back: "← Back to shop",
     settings_title: "Settings",
     tab_orders: "📦 Orders",
-    tab_style: "⚙️ Options & Style",
+    tab_style: "⚙️ Options",
+    tab_bonus: "🎁 Bonus",
     change_style: "🎨 Change Style",
     choose_bride: "Choose a Bride (theme, sound & FX)",
     orders_all: "All",
@@ -350,10 +352,26 @@ let cfg = {
   pickup_address_borisov: "",
   delivery_fee: 500,
   free_delivery_from: 5000,
+  delivery_enabled_minsk: false,
+  delivery_enabled_borisov: false,
   usdt_ton_wallet: "",
-  usdt_byn_rate: 3.3,
+  usdt_byn_rate: 3.0152,
+  usd_byn_auto_enabled: true,
+  usd_byn_rate_source: "manual",
+  usd_byn_rate_updated_at: "",
+  revenue_reset_at: 0,
+  bride_voice_urls: {},
   notify_bot_username: "",
 };
+let myProfile = {
+  referral_code: "",
+  referred_by: null,
+  bonus_points_cents: 0,
+  bonus_points_rub_max: 0,
+  invited_count: 0,
+  bot_username: "",
+};
+let bonusUseRub = 0;
 let isAdmin = false;
 let adminPendingCount = 0;
 let cats = [];
@@ -448,12 +466,22 @@ function ensureAudioCtx() {
   return audioCtx;
 }
 
+function getBrideVoiceUrl(brideKey) {
+  const custom = cfg?.bride_voice_urls && cfg.bride_voice_urls[brideKey];
+  return custom || BRIDE_VOICE_URLS[brideKey] || BRIDE_VOICE_URLS.nino;
+}
+
+function isDeliveryEnabled(wh = activeWarehouse) {
+  return wh === "borisov" ? Boolean(cfg.delivery_enabled_borisov) : Boolean(cfg.delivery_enabled_minsk);
+}
+
 function preloadBrideVoice(brideKey) {
-  if (!soundEnabled || !BRIDE_VOICE_URLS[brideKey]) return;
+  const url = getBrideVoiceUrl(brideKey);
+  if (!soundEnabled || !url) return;
   if (voiceBufferCache.has(brideKey) || voiceFetching.has(brideKey)) return;
   const ctx = ensureAudioCtx();
   if (!ctx) return;
-  const p = fetch(BRIDE_VOICE_URLS[brideKey])
+  const p = fetch(url)
     .then((r) => r.arrayBuffer())
     .then((buf) => ctx.decodeAudioData(buf))
     .then((decoded) => {
@@ -571,7 +599,7 @@ function playSfx(kind = "tap") {
 // Plays the active bride's voice line: "Спасибо за заказик!"
 async function playBrideThanksVoice(brideKey = activeBride) {
   if (!soundEnabled) return;
-  const url = BRIDE_VOICE_URLS[brideKey] || BRIDE_VOICE_URLS.nino;
+  const url = getBrideVoiceUrl(brideKey);
   const ctx = ensureAudioCtx();
 
   try {
@@ -1016,7 +1044,13 @@ async function demoApi(route, opts = {}) {
   const params = new URLSearchParams(qs || "");
 
   if (path === "/config") return { ...cfg, usdt_ton_wallet: cfg.usdt_ton_wallet || "UQDemoTelegramWalletTonAddressXXXX" };
-  if (path === "/me") return { user_id: 1, age_confirmed: DEMO_DB.age_confirmed, lang: uLang, warehouse: DEMO_DB.warehouse, is_admin: true };
+  if (path === "/me") return { user_id: 1, age_confirmed: DEMO_DB.age_confirmed, lang: uLang, warehouse: DEMO_DB.warehouse, is_admin: true, referral_code: "NK7M4P", referred_by: null, bonus_points_cents: 2399, bonus_points_rub_max: 23, invited_count: 3, bot_username: "NakanoCloudbot" };
+  if (path === "/referral/info") return { referral_code: "NK7M4P", referred_by: null, referrer_name: "", bonus_points_cents: 2399, bonus_points_rub_max: 23, invited_count: 3, bot_username: "NakanoCloudbot", invite_link: "https://t.me/NakanoCloudbot?start=ref_NK7M4P", transactions: [{ id: 1, tx_type: "referral_reward", amount_cents: 180, note: "9% с заказа друга", created_at: Math.floor(Date.now() / 1000) - 3600 }] };
+  if (path === "/referral/apply") return { ok: true, code: body.code, referrer_name: "Демо-друг" };
+  if (path === "/admin/order-edit") { const o = DEMO_DB.orders.find((x) => x.id === body.order_id); if (o) { o.items = body.items; o.subtotal = body.items.reduce((s, i) => s + i.price * i.qty, 0); o.delivery_fee = body.delivery_fee; o.total = Math.max(0, o.subtotal - (o.bonus_used || 0) + o.delivery_fee); } return { ok: true, order: o }; }
+  if (path === "/admin/export-logs") return { ok: true, orders_count: DEMO_DB.orders.length, logs_count: 12 };
+  if (path === "/admin/reset-stats") return { ok: true, mode: body.mode, revenue_reset_at: Math.floor(Date.now() / 1000) };
+  if (path === "/admin/refresh-rate") { cfg.usdt_byn_rate = 3.0152; cfg.usd_byn_rate_source = "nbrb_auto"; cfg.usd_byn_rate_updated_at = new Date().toISOString(); return { ok: true, rate: 3.0152, settings: cfg }; }
   if (path === "/confirm-age") { DEMO_DB.age_confirmed = true; return { ok: true }; }
   if (path === "/warehouse") { DEMO_DB.warehouse = body.warehouse; return { ok: true, warehouse: body.warehouse }; }
   if (path === "/lang") return { ok: true, lang: body.lang };
@@ -1726,6 +1760,7 @@ function renderSettingsShell() {
     <div class="settings-tabs">
       <button id="stBackBtn" style="flex:0 0 auto" type="button">←</button>
       <button data-stab="style" class="${settingsTab === "style" ? "active" : ""}" type="button">${T("tab_style")}</button>
+      <button data-stab="bonus" class="${settingsTab === "bonus" ? "active" : ""}" type="button">${T("tab_bonus")}</button>
       <button data-stab="orders" class="${settingsTab === "orders" ? "active" : ""}" type="button">${T("tab_orders")}</button>
     </div>
     <div id="settingsBody"></div>`;
@@ -1746,8 +1781,101 @@ function renderSettingsShell() {
   const body = $("#settingsBody");
   if (settingsTab === "orders") {
     renderSettingsOrdersTab(body);
+  } else if (settingsTab === "bonus") {
+    renderSettingsBonusTab(body);
   } else {
     renderSettingsStyleTab(body, b);
+  }
+}
+
+async function renderSettingsBonusTab(box) {
+  box.innerHTML = `<div class="center">Загружаю бонусы…</div>`;
+  try {
+    const info = await api("/referral/info");
+    myProfile = { ...myProfile, ...info };
+    const ptsStr = (Number(info.bonus_points_cents || 0) / 100).toFixed(2);
+    const maxRub = Number(info.bonus_points_rub_max || 0);
+    const cur = cfg.currency || "BYN";
+    const txs = info.transactions || [];
+    box.innerHTML = `
+      <div class="panel">
+        <h2><span>🎁 Бонусы и рефералы</span></h2>
+        <div class="stats-grid" style="margin-top:8px">
+          <div class="stat-box">
+            <div class="lbl">Баланс баллов</div>
+            <div class="val">${ptsStr}</div>
+            <div class="sub">Доступно: ${maxRub} ${esc(cur)}</div>
+          </div>
+          <div class="stat-box">
+            <div class="lbl">Приглашено друзей</div>
+            <div class="val">${info.invited_count || 0}</div>
+            <div class="sub">+9% с их заказов</div>
+          </div>
+        </div>
+        <div style="font-size:12.5px;color:var(--ink-soft);margin-top:4px">
+          Баллы начисляются автоматически (<b>9%</b>), когда приглашённый друг завершает заказ. Списывать при оплате можно <b>только целыми ${esc(cur)}</b> (например, если есть 23.99 баллов — можно оплатить 23 ${esc(cur)}).
+        </div>
+      </div>
+
+      <div class="panel">
+        <h3>🔑 Ваш личный код</h3>
+        <div class="ref-code-box">
+          <div class="ref-code-val">${esc(info.referral_code || "—")}</div>
+          <button id="copyRefCodeBtn" class="copy-btn" type="button">📋 Копировать</button>
+        </div>
+        ${info.invite_link ? `<button id="copyRefLinkBtn" class="secondary" style="width:100%;font-size:13px" type="button">🔗 Скопировать ссылку для друга</button>` : ""}
+      </div>
+
+      <div class="panel">
+        <h3>🤝 Ввести код друга</h3>
+        ${
+          info.referred_by
+            ? `<div style="font-size:13px;color:var(--ok);font-weight:800">✅ Код пригласившего уже привязан (${esc(info.referrer_name || "Друг")}).</div>`
+            : `<div style="display:flex;gap:8px;margin-top:6px">
+                <input id="refCodeInput" maxlength="16" placeholder="Например: NK7M4P" style="text-transform:uppercase;letter-spacing:1.5px;font-weight:800">
+                <button id="applyRefBtn" class="primary" style="width:auto;padding:0 16px;flex:none" type="button">OK</button>
+              </div>
+              <div id="refErr" class="err"></div>`
+        }
+      </div>
+
+      <div class="panel">
+        <h3>📜 История баллов</h3>
+        ${
+          !txs.length
+            ? `<div style="font-size:13px;color:var(--ink-soft)">Пока операций с баллами нет.</div>`
+            : txs.map((tx) => {
+                const pos = Number(tx.amount_cents) >= 0;
+                return `<div class="row">
+                  <div style="font-size:12.5px"><b>${esc(tx.note || tx.tx_type)}</b><div style="font-size:11px;color:var(--ink-soft)">${fmtDate(tx.created_at)}</div></div>
+                  <b style="white-space:nowrap;color:${pos ? "var(--ok)" : "#c81e64"}">${pos ? "+" : ""}${(Number(tx.amount_cents) / 100).toFixed(2)}</b>
+                </div>`;
+              }).join("")
+        }
+      </div>`;
+
+    $("#copyRefCodeBtn").onclick = () => copyText(info.referral_code, `Код ${info.referral_code} скопирован 🎁`);
+    const linkBtn = $("#copyRefLinkBtn");
+    if (linkBtn) linkBtn.onclick = () => copyText(info.invite_link, "Ссылка для друга скопирована 🔗");
+    const applyBtn = $("#applyRefBtn");
+    if (applyBtn) {
+      applyBtn.onclick = async () => {
+        const val = $("#refCodeInput").value.trim().toUpperCase();
+        $("#refErr").textContent = "";
+        if (!val) return ($("#refErr").textContent = "Введите код друга");
+        applyBtn.disabled = true;
+        try {
+          const r = await api("/referral/apply", { method: "POST", body: JSON.stringify({ code: val }) });
+          showToast(`Код ${r.code} привязан! ✨`);
+          renderSettingsBonusTab(box);
+        } catch (e) {
+          $("#refErr").textContent = e.message;
+          applyBtn.disabled = false;
+        }
+      };
+    }
+  } catch (e) {
+    box.innerHTML = `<div class="center err">${esc(e.message)}</div>`;
   }
 }
 
@@ -2017,11 +2145,40 @@ function renderSettingsStyleTab(box, curBride) {
 
     <div class="panel">
       <h3>🏪 ${T("shop_info")}</h3>
-      ${pickupAddressFor("minsk") ? `<div class="row"><span>📍 ${T("city_minsk")}</span><b>${esc(pickupAddressFor("minsk"))}</b></div>` : ""}
-      ${pickupAddressFor("borisov") ? `<div class="row"><span>📍 ${T("city_borisov")}</span><b>${esc(pickupAddressFor("borisov"))}</b></div>` : ""}
-      <div class="row"><span>${T("delivery")}</span><b>${cfg.delivery_fee ? money(cfg.delivery_fee) : T("free")}</b></div>
+      ${
+        pickupAddressFor("minsk")
+          ? `<div class="addr-card">
+              <div style="min-width:0;flex:1">
+                <div class="addr-city">📍 ${T("city_minsk")} · Доставка: ${cfg.delivery_enabled_minsk ? "🟢 вкл" : "🔴 выкл"}</div>
+                <div class="addr-txt">${esc(pickupAddressFor("minsk"))}</div>
+              </div>
+              <button class="copy-btn" data-copy-addr="minsk" type="button">📋</button>
+            </div>`
+          : ""
+      }
+      ${
+        pickupAddressFor("borisov")
+          ? `<div class="addr-card borisov">
+              <div style="min-width:0;flex:1">
+                <div class="addr-city">📍 ${T("city_borisov")} · Доставка: ${cfg.delivery_enabled_borisov ? "🟢 вкл" : "🔴 выкл"}</div>
+                <div class="addr-txt">${esc(pickupAddressFor("borisov"))}</div>
+              </div>
+              <button class="copy-btn" data-copy-addr="borisov" type="button">📋</button>
+            </div>`
+          : ""
+      }
+      <div class="row" style="margin-top:8px"><span>${T("delivery")}</span><b>${cfg.delivery_fee ? money(cfg.delivery_fee) : T("free")}</b></div>
       ${cfg.free_delivery_from ? `<div class="row"><span>Бесплатная доставка от</span><b>${money(cfg.free_delivery_from)}</b></div>` : ""}
+      <div class="row"><span>Курс USD (НБРБ)</span><b>${Number(cfg.usdt_byn_rate || 3.0152).toFixed(4)} ${esc(cfg.currency)}</b></div>
     </div>`;
+
+  box.querySelectorAll("[data-copy-addr]").forEach((btn) => {
+    btn.onclick = () => {
+      const wh = btn.dataset.copyAddr;
+      const addr = pickupAddressFor(wh);
+      copyText(addr, wh === "borisov" ? "Адрес в Борисове скопирован 📋" : "Адрес в Минске скопирован 📋");
+    };
+  });
 
   const admBtnEl = $("#goAdminBtn");
   if (admBtnEl) admBtnEl.onclick = openAdminPanel;
@@ -2123,9 +2280,17 @@ function renderCart() {
     return;
   }
 
+  const delOn = isDeliveryEnabled(activeWarehouse);
+  if (!delOn && checkout.delivery_type === "delivery") {
+    checkout.delivery_type = "pickup";
+  }
   const sub = subtotal();
-  const fee = deliveryFee(sub);
-  const tot = sub + fee;
+  const maxBonusAllowed = Math.max(0, Math.min(Number(myProfile.bonus_points_rub_max || 0), Math.floor(sub / 100)));
+  if (bonusUseRub > maxBonusAllowed) bonusUseRub = maxBonusAllowed;
+  if (bonusUseRub < 0) bonusUseRub = 0;
+  const bonusCents = bonusUseRub * 100;
+  const fee = delOn ? deliveryFee(sub) : 0;
+  const tot = Math.max(0, sub - bonusCents + fee);
   const estUsdt = calcUsdtFromCents(tot);
 
   let freeHintHtml = "";
@@ -2170,14 +2335,43 @@ function renderCart() {
       <label style="margin-top:0">${T("checkout")} (${esc(cityTitle())})</label>
       <div class="seg">
         <button data-d="pickup" class="${checkout.delivery_type === "pickup" ? "active" : ""}" type="button">${T("pickup")}</button>
-        <button data-d="delivery" class="${checkout.delivery_type === "delivery" ? "active" : ""}" type="button">${T("delivery")}</button>
+        <button data-d="delivery" class="${checkout.delivery_type === "delivery" ? "active" : ""}" ${delOn ? "" : "disabled"} type="button">${T("delivery")}${delOn ? "" : " (выкл)"}</button>
       </div>
       ${
+        !delOn
+          ? `<div class="del-off-note">🚫 Доставка по складу ${esc(cityTitle())} сейчас отключена — доступен самовывоз.</div>`
+          : ""
+      }
+      ${
         checkout.delivery_type === "pickup" && curPickupAddr
-          ? `<p style="margin:8px 0 0;font-size:13px;color:var(--ink)">📍 <b>${T("pickup_at")} (${esc(cityTitle())}):</b> ${esc(curPickupAddr)}</p>`
+          ? `<div class="addr-card ${activeWarehouse}">
+              <div style="min-width:0;flex:1">
+                <div class="addr-city">📍 ${T("pickup_at")} (${esc(cityTitle())})</div>
+                <div class="addr-txt">${esc(curPickupAddr)}</div>
+              </div>
+              <button class="copy-btn" id="copyCartPickupBtn" type="button">📋</button>
+            </div>`
           : ""
       }
       ${freeHintHtml}
+
+      ${
+        Number(myProfile.bonus_points_cents || 0) > 0
+          ? `<div class="bonus-box">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;font-size:13px">
+                <b>🎁 Оплатить баллами</b>
+                <span style="color:var(--ink-soft)">Есть <b>${(Number(myProfile.bonus_points_cents) / 100).toFixed(2)}</b> (до ${maxBonusAllowed} ${esc(cfg.currency)})</span>
+              </div>
+              <div style="font-size:11.5px;color:var(--ink-soft);margin-top:2px">Списание только целыми числами (дробный остаток сохранится).</div>
+              <div class="bonus-row">
+                <button class="mini-btn" id="bonusMinus" type="button">−</button>
+                <input id="bonusInput" type="number" step="1" min="0" max="${maxBonusAllowed}" value="${bonusUseRub}">
+                <button class="mini-btn" id="bonusPlus" type="button">+</button>
+                <button class="secondary" id="bonusMax" style="flex:1;padding:7px 8px;font-size:12px" type="button">Макс (${maxBonusAllowed})</button>
+              </div>
+            </div>`
+          : ""
+      }
 
       <label>${T("pay_method")}</label>
       <div class="seg">
@@ -2207,6 +2401,7 @@ function renderCart() {
 
     <div class="panel">
       <div class="sum"><span>${T("subtotal")}</span><span>${money(sub)}</span></div>
+      ${bonusCents > 0 ? `<div class="sum" style="color:var(--ok)"><span>🎁 Баллы</span><span>−${money(bonusCents)}</span></div>` : ""}
       ${
         checkout.delivery_type === "delivery"
           ? `<div class="sum"><span>${T("fee")}</span><span>${fee ? money(fee) : T("free")}</span></div>`
@@ -2246,6 +2441,14 @@ function renderCart() {
     renderCart();
   };
 
+  const copyPickup = $("#copyCartPickupBtn");
+  if (copyPickup) copyPickup.onclick = () => copyText(curPickupAddr, `Адрес (${cityTitle()}) скопирован 📋`);
+  const bm = $("#bonusMinus"), bp = $("#bonusPlus"), bmx = $("#bonusMax"), bin = $("#bonusInput");
+  if (bm) bm.onclick = () => { syncFields(); bonusUseRub = Math.max(0, bonusUseRub - 1); renderCart(); };
+  if (bp) bp.onclick = () => { syncFields(); bonusUseRub = Math.min(maxBonusAllowed, bonusUseRub + 1); renderCart(); };
+  if (bmx) bmx.onclick = () => { syncFields(); bonusUseRub = maxBonusAllowed; renderCart(); };
+  if (bin) bin.onchange = () => { syncFields(); bonusUseRub = Math.max(0, Math.min(maxBonusAllowed, Math.floor(Number(bin.value) || 0))); renderCart(); };
+
   view.querySelectorAll("[data-cp]").forEach((b) => (b.onclick = () => { syncFields(); setQty(b.dataset.cp, 1); renderCart(); }));
   view.querySelectorAll("[data-cm]").forEach((b) => (b.onclick = () => { syncFields(); setQty(b.dataset.cm, -1); renderCart(); }));
   view.querySelectorAll("[data-d]").forEach((b) => (b.onclick = () => { syncFields(); playSfx("tap"); checkout.delivery_type = b.dataset.d; renderCart(); }));
@@ -2283,9 +2486,15 @@ function renderCart() {
           ...checkout,
           warehouse: activeWarehouse,
           payment_method: checkout.payment_method,
+          bonus_use_rub: bonusUseRub,
           items: Object.entries(cart).map(([id, qty]) => ({ id: Number(id), qty })),
         }),
       });
+      if (bonusUseRub > 0) {
+        myProfile.bonus_points_cents = Math.max(0, Number(myProfile.bonus_points_cents || 0) - bonusUseRub * 100);
+        myProfile.bonus_points_rub_max = Math.floor(myProfile.bonus_points_cents / 100);
+        bonusUseRub = 0;
+      }
       localStorage.setItem("vshop_phone", checkout.phone);
       if (checkout.address) localStorage.setItem("vshop_address", checkout.address);
       cart = {};
@@ -2324,6 +2533,17 @@ function renderDone(res) {
       <div class="big">${isCrypto ? "💎" : "💌"}</div>
       <h2>${T("done_title")}</h2>
       <div class="bubble">${T("done_text", { id: res.order_id, city, total: res.total })}</div>
+      ${
+        pickupAddressFor(res.warehouse || activeWarehouse)
+          ? `<div class="addr-card ${res.warehouse || activeWarehouse}" style="max-width:380px;margin:0 auto 14px;text-align:left">
+              <div style="min-width:0;flex:1">
+                <div class="addr-city">📍 Самовывоз (${esc(city)})</div>
+                <div class="addr-txt">${esc(pickupAddressFor(res.warehouse || activeWarehouse))}</div>
+              </div>
+              <button class="copy-btn" id="copyDonePickupBtn" type="button">📋</button>
+            </div>`
+          : ""
+      }
 
       ${
         isCrypto
@@ -2362,6 +2582,11 @@ function renderDone(res) {
       </div>
     </div>`;
 
+  const doneCopyBtn = $("#copyDonePickupBtn");
+  if (doneCopyBtn) {
+    const whDone = res.warehouse || activeWarehouse;
+    doneCopyBtn.onclick = () => copyText(pickupAddressFor(whDone), `Адрес (${cityTitle(whDone)}) скопирован 📋`);
+  }
   if (isCrypto) {
     $("#copyUsdtAmtBtn").onclick = () => copyText(usdtAmt, `Сумма ${usdtAmt} USDT скопирована`);
     $("#copyWalletBtn").onclick = () => copyText(walletAddr, "TON-адрес скопирован 📋");
@@ -2567,22 +2792,31 @@ async function renderAdminOrders(box) {
           <div class="order-items">
             ${(o.items || []).map((i) => `<div>• ${esc(i.name)} × ${i.qty} = <b>${money(i.price * i.qty)}</b></div>`).join("")}
             <div style="margin-top:6px;padding-top:6px;border-top:1px dashed var(--line);display:flex;justify-content:space-between;flex-wrap:wrap;gap:4px">
-              <span>Доставка: ${money(o.delivery_fee)}</span>
+              <span>Доставка: ${money(o.delivery_fee)}${Number(o.bonus_used || 0) > 0 ? ` · 🎁 −${money(o.bonus_used)}` : ""}</span>
               <b>Итого: ${money(o.total)}${isCrypto ? ` (${usdtStr})` : ""}</b>
             </div>
           </div>
-          ${
-            o.status === "new" || o.status === "confirmed"
-              ? `<div class="order-actions">
-                  ${o.status === "new" ? `<button class="ok-btn" data-ost="${o.id}:confirmed" type="button">✅ Подтвердить</button>` : ""}
-                  <button class="primary" style="width:auto" data-ost="${o.id}:done" type="button">🎉 Выполнен</button>
-                  <button class="danger-btn" data-ost="${o.id}:cancelled" type="button">❌ Отменить</button>
-                </div>`
-              : ""
-          }
+          <div class="order-actions">
+            <button class="secondary" data-oedit="${o.id}" type="button">✏️ Редактировать</button>
+            ${
+              o.status === "new" || o.status === "confirmed"
+                ? `${o.status === "new" ? `<button class="ok-btn" data-ost="${o.id}:confirmed" type="button">✅ Подтвердить</button>` : ""}
+                   <button class="primary" style="width:auto" data-ost="${o.id}:done" type="button">🎉 Выполнен</button>
+                   <button class="danger-btn" data-ost="${o.id}:cancelled" type="button">❌ Отменить</button>`
+                : ""
+            }
+          </div>
         </div>`;
       })
       .join("");
+
+    listBox.querySelectorAll("[data-oedit]").forEach((btn) => {
+      btn.onclick = () => {
+        const oid = Number(btn.dataset.oedit);
+        const ord = res.orders.find((x) => Number(x.id) === oid);
+        if (ord) openOrderEditorModal(ord, box);
+      };
+    });
 
     listBox.querySelectorAll("[data-ost]").forEach((btn) => {
       btn.onclick = async () => {
@@ -2609,6 +2843,98 @@ async function renderAdminOrders(box) {
   } catch (e) {
     $("#admOrdersList").innerHTML = `<div class="center err">${esc(e.message)}</div>`;
   }
+}
+
+function openOrderEditorModal(order, parentBox) {
+  let items = (order.items || []).map((i) => ({
+    product_id: i.product_id || null,
+    name: i.name || "",
+    price: Number(i.price || 0),
+    qty: Number(i.qty || 1),
+  }));
+
+  const renderBody = () => {
+    const html = `
+      <div id="oeItems">
+        ${items
+          .map(
+            (it, idx) => `
+          <div class="edit-item-row" data-idx="${idx}">
+            <input data-oe-name="${idx}" value="${esc(it.name)}" placeholder="Название линейки / жижи">
+            <div class="edit-item-grid">
+              <input data-oe-price="${idx}" type="number" step="0.01" value="${(it.price / 100).toFixed(2).replace(/\.00$/, "")}" placeholder="Цена">
+              <input data-oe-qty="${idx}" type="number" step="1" min="1" value="${it.qty}" placeholder="Кол-во">
+              <button class="danger-btn" data-oe-del="${idx}" style="padding:8px 0" type="button">✕</button>
+            </div>
+          </div>`,
+          )
+          .join("")}
+      </div>
+      <button id="oeAddItem" class="secondary" style="width:100%;margin-bottom:10px" type="button">➕ Добавить позицию</button>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+        <div><label style="margin-top:0">Доставка (${esc(cfg.currency)})</label><input id="oeFee" type="number" step="0.01" value="${(Number(order.delivery_fee || 0) / 100).toFixed(2).replace(/\.00$/, "")}"></div>
+        <div><label style="margin-top:0">Баллы (${esc(cfg.currency)})</label><input id="oeBonus" type="number" step="0.01" value="${(Number(order.bonus_used || 0) / 100).toFixed(2).replace(/\.00$/, "")}"></div>
+      </div>
+      <label>Получение</label>
+      <select id="oeDelType" style="width:100%;padding:10px;border-radius:12px;border:1.5px solid var(--card-border);font:inherit">
+        <option value="pickup" ${order.delivery_type === "pickup" ? "selected" : ""}>🏪 Самовывоз</option>
+        <option value="delivery" ${order.delivery_type === "delivery" ? "selected" : ""}>🚚 Доставка</option>
+      </select>
+      <label>Телефон</label><input id="oePhone" value="${esc(order.phone || "")}">
+      <label>Адрес</label><input id="oeAddr" value="${esc(order.address || "")}">
+      <label>Комментарий</label><textarea id="oeComment" rows="2">${esc(order.comment || "")}</textarea>
+      <button id="oeSave" class="primary" style="margin-top:12px" type="button">💾 Сохранить изменения заказа</button>`;
+
+    openModal(`✏️ Редактирование заказа №${order.id}`, html, (root) => {
+      const readDraft = () => {
+        items = items.map((it, idx) => ({
+          ...it,
+          name: root.querySelector(`[data-oe-name="${idx}"]`)?.value.trim() || it.name,
+          price: Math.max(0, Math.round((Number(String(root.querySelector(`[data-oe-price="${idx}"]`)?.value || 0).replace(",", ".")) || 0) * 100)),
+          qty: Math.max(1, Math.floor(Number(root.querySelector(`[data-oe-qty="${idx}"]`)?.value || 1) || 1)),
+        }));
+      };
+      root.querySelector("#oeAddItem").onclick = () => {
+        readDraft();
+        items.push({ product_id: null, name: "Новая позиция", price: 0, qty: 1 });
+        renderBody();
+      };
+      root.querySelectorAll("[data-oe-del]").forEach((b) => {
+        b.onclick = () => {
+          readDraft();
+          if (items.length <= 1) return showToast("Нужна хотя бы 1 позиция");
+          items.splice(Number(b.dataset.oeDel), 1);
+          renderBody();
+        };
+      });
+      root.querySelector("#oeSave").onclick = async () => {
+        readDraft();
+        const fee = Math.max(0, Math.round((Number(String(root.querySelector("#oeFee").value || 0).replace(",", ".")) || 0) * 100));
+        const bonus = Math.max(0, Math.round((Number(String(root.querySelector("#oeBonus").value || 0).replace(",", ".")) || 0) * 100));
+        try {
+          await api("/admin/order-edit", {
+            method: "POST",
+            body: JSON.stringify({
+              order_id: Number(order.id),
+              items,
+              delivery_fee: fee,
+              bonus_used: bonus,
+              delivery_type: root.querySelector("#oeDelType").value,
+              phone: root.querySelector("#oePhone").value.trim(),
+              address: root.querySelector("#oeAddr").value.trim(),
+              comment: root.querySelector("#oeComment").value.trim(),
+            }),
+          });
+          closeModal();
+          showToast(`Заказ №${order.id} обновлён ✨`);
+          renderAdminOrders(parentBox);
+        } catch (e) {
+          showToast(e.message);
+        }
+      };
+    });
+  };
+  renderBody();
 }
 
 async function exportOrdersCsv() {
@@ -3252,7 +3578,69 @@ async function renderAdminStats(box) {
                 .map((tp, i) => `<div class="row"><div><b>${i + 1}.</b> ${esc(tp.name)}</div><div style="white-space:nowrap"><b>${tp.qty} шт</b> · ${money(tp.revenue)}</div></div>`)
                 .join("")
         }
+      </div>
+
+      <div class="panel">
+        <h2><span>📜 Логи и управление выручкой</span></h2>
+        <div style="font-size:12px;color:var(--ink-soft)">
+          Точка отсчёта выручки: <b>${st.revenue_reset_at > 0 ? fmtDate(st.revenue_reset_at) : "с самого начала"}</b><br>
+          Событий в журнале: <b>${st.logs_count || 0}</b>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:8px;margin-top:10px">
+          <button id="expLogsTgBtn" class="primary" type="button">📥 Выгрузить логи и заказы в Telegram</button>
+          <div style="display:flex;gap:8px">
+            <button id="resetRevBtn" class="secondary" style="flex:1;font-size:12.5px" type="button">🔄 Сбросить выручку</button>
+            <button id="clearLogsBtn" class="secondary" style="flex:1;font-size:12.5px" type="button">🗑 Очистить логи</button>
+          </div>
+          <button id="clearHistBtn" class="danger-btn" style="width:100%;font-size:12.5px" type="button">⚠️ Удалить завершённые/отменённые заказы</button>
+        </div>
+        ${
+          (st.recent_logs || []).length
+            ? `<div class="log-list">${st.recent_logs
+                .map((l) => `<div class="log-line ${esc(l.level)}"><b>${fmtDate(l.created_at)}</b> · ${esc(l.message)}</div>`)
+                .join("")}</div>`
+            : `<div style="margin-top:8px;font-size:12px;color:var(--ink-soft)">Журнал событий пуст.</div>`
+        }
       </div>`;
+
+    $("#expLogsTgBtn").onclick = async () => {
+      try {
+        const r = await api("/admin/export-logs", { method: "POST", body: "{}" });
+        showToast(`Отправлено в TG (${r.orders_count} зак., ${r.logs_count} логов) 📥`);
+      } catch (e) {
+        showToast(e.message);
+      }
+    };
+    $("#resetRevBtn").onclick = async () => {
+      if (!confirm("Перед сбросом бот отправит вам резервную копию CSV/логов в Telegram. Обнулить выручку и статистику с этого момента?")) return;
+      try {
+        await api("/admin/reset-stats", { method: "POST", body: JSON.stringify({ mode: "revenue" }) });
+        showToast("Выручка сброшена (бэкап отправлен в TG) 🔄");
+        renderAdminStats(box);
+      } catch (e) {
+        showToast(e.message);
+      }
+    };
+    $("#clearLogsBtn").onclick = async () => {
+      if (!confirm("Очистить журнал событий (заказы останутся нетронутыми)?")) return;
+      try {
+        await api("/admin/reset-stats", { method: "POST", body: JSON.stringify({ mode: "logs" }) });
+        showToast("Логи очищены 🗑");
+        renderAdminStats(box);
+      } catch (e) {
+        showToast(e.message);
+      }
+    };
+    $("#clearHistBtn").onclick = async () => {
+      if (!confirm("Удалить ВСЕ выполненные и отменённые заказы (активные останутся)? Перед удалением придёт бэкап в TG.")) return;
+      try {
+        await api("/admin/reset-stats", { method: "POST", body: JSON.stringify({ mode: "history" }) });
+        showToast("История очищена, бэкап отправлен в TG ✨");
+        renderAdminStats(box);
+      } catch (e) {
+        showToast(e.message);
+      }
+    };
 
     box.querySelectorAll("[data-swh]").forEach((b) => {
       b.onclick = () => {
@@ -3280,17 +3668,43 @@ function renderAdminSettings(box) {
       <input id="stPickupMinsk" value="${esc(cfg.pickup_address_minsk ?? cfg.pickup_address ?? "")}" placeholder="г. Минск, ул. …">
       <label>📍 Адрес самовывоза (Борисов)</label>
       <input id="stPickupBorisov" value="${esc(cfg.pickup_address_borisov ?? "")}" placeholder="г. Борисов, ул. …">
+      <label>🚚 Доставка по складам</label>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:6px">
+        <button id="toggleDelMinsk" class="${cfg.delivery_enabled_minsk ? "ok-btn" : "danger-btn"}" style="padding:10px;font-size:12.5px" type="button">Минск: ${cfg.delivery_enabled_minsk ? "ВКЛ" : "ВЫКЛ"}</button>
+        <button id="toggleDelBorisov" class="${cfg.delivery_enabled_borisov ? "ok-btn" : "danger-btn"}" style="padding:10px;font-size:12.5px" type="button">Борисов: ${cfg.delivery_enabled_borisov ? "ВКЛ" : "ВЫКЛ"}</button>
+      </div>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
         <div><label>Доставка (${esc(cfg.currency)})</label><input id="stDelFee" type="number" step="0.01" value="${(cfg.delivery_fee / 100).toFixed(2).replace(/\.00$/, "")}"></div>
         <div><label>Бесплатно от (${esc(cfg.currency)})</label><input id="stFreeFrom" type="number" step="0.01" value="${(cfg.free_delivery_from / 100).toFixed(2).replace(/\.00$/, "")}"></div>
       </div>
 
-      <h3 style="margin-top:16px">💎 Оплата USDT (сеть TON) на Telegram @wallet</h3>
-      <p style="margin:2px 0 6px;font-size:12px;color:var(--ink-soft)">Откройте <b>@wallet</b> в Telegram → Пополнить → TON / USDT (TON) и вставьте ваш TON-адрес (начинается с <code>UQ…</code> или <code>EQ…</code>). Комиссия сети оплачивается покупателем.</p>
+      <h3 style="margin-top:16px">💎 Оплата USDT (сеть TON) и автокурс BYN/USD</h3>
+      <p style="margin:2px 0 6px;font-size:12px;color:var(--ink-soft)">Откройте <b>@wallet</b> в Telegram → Пополнить → TON / USDT (TON) и вставьте ваш TON-адрес (<code>UQ…</code> или <code>EQ…</code>).</p>
       <label>Ваш TON-адрес из Telegram @wallet</label>
       <input id="stUsdtWallet" value="${esc(cfg.usdt_ton_wallet || "")}" placeholder="UQ...">
-      <label>Курс ${esc(cfg.currency)} за 1 USDT (для автопересчёта цены)</label>
-      <input id="stUsdtRate" type="number" step="0.01" value="${cfg.usdt_byn_rate || 3.3}" placeholder="3.30">
+      <label>Курс ${esc(cfg.currency)} за 1 USD / USDT (${cfg.usd_byn_rate_source === "nbrb_auto" ? "НБРБ авто" : "вручную"}${cfg.usd_byn_rate_updated_at ? ` · обн. ${esc(String(cfg.usd_byn_rate_updated_at).slice(0, 16).replace("T", " "))}` : ""})</label>
+      <div style="display:flex;gap:8px;align-items:center">
+        <input id="stUsdtRate" type="number" step="0.0001" value="${cfg.usdt_byn_rate || 3.0152}" placeholder="3.0152" style="flex:1">
+        <button id="refreshRateBtn" class="secondary" style="flex:none;padding:10px 12px;font-size:12.5px" type="button">🔄 НБРБ</button>
+      </div>
+      <div style="margin-top:6px;display:flex;align-items:center;justify-content:space-between;font-size:12.5px">
+        <span>Автообновление каждый день в 00:00 МСК:</span>
+        <button id="toggleAutoRate" class="${cfg.usd_byn_auto_enabled ? "ok-btn" : "secondary"}" style="padding:6px 12px;font-size:12px" type="button">${cfg.usd_byn_auto_enabled ? "ВКЛ" : "ВЫКЛ"}</button>
+      </div>
+
+      <h3 style="margin-top:16px">🎤 Озвучка «Спасибо за заказик!» (5 невест)</h3>
+      <p style="margin:2px 0 6px;font-size:12px;color:var(--ink-soft)">Загрузите свой файл озвучки (.wav / .mp3 / .ogg / .m4a) для каждой невесты или прослушайте текущую.</p>
+      <div id="voicesBox">
+        ${Object.entries(BRIDES).map(([k, b]) => `
+          <div class="voice-row">
+            <span style="font-size:18px">${b.icon}</span>
+            <b style="flex:1;font-size:13px">${esc(b.name_ru)}</b>
+            <button class="secondary" data-vplay="${k}" style="padding:6px 9px;font-size:12px" type="button">▶️</button>
+            <label style="margin:0;padding:6px 10px;border-radius:10px;background:var(--accent-soft);color:var(--accent);font-size:12px;font-weight:800;cursor:pointer">
+              📤<input type="file" accept="audio/*" data-vup="${k}" style="display:none">
+            </label>
+          </div>`).join("")}
+      </div>
 
       <h3 style="margin-top:16px">🔔 Отдельный бот для уведомлений о заказах</h3>
       <p style="margin:2px 0 6px;font-size:12px;color:var(--ink-soft)">
@@ -3325,8 +3739,81 @@ function renderAdminSettings(box) {
       <button id="sendBcBtn" class="secondary" style="width:100%;margin-top:10px" type="button">🚀 Отправить рассылку</button>
     </div>`;
 
+  $("#toggleDelMinsk").onclick = async () => {
+    const next = !cfg.delivery_enabled_minsk;
+    const res = await api("/admin/settings", { method: "POST", body: JSON.stringify({ delivery_enabled_minsk: String(next) }) });
+    cfg = res.settings;
+    showToast(`Доставка Минск: ${next ? "ВКЛ" : "ВЫКЛ"}`);
+    renderAdminSettings(box);
+  };
+  $("#toggleDelBorisov").onclick = async () => {
+    const next = !cfg.delivery_enabled_borisov;
+    const res = await api("/admin/settings", { method: "POST", body: JSON.stringify({ delivery_enabled_borisov: String(next) }) });
+    cfg = res.settings;
+    showToast(`Доставка Борисов: ${next ? "ВКЛ" : "ВЫКЛ"}`);
+    renderAdminSettings(box);
+  };
+  $("#toggleAutoRate").onclick = async () => {
+    const next = !cfg.usd_byn_auto_enabled;
+    const res = await api("/admin/settings", { method: "POST", body: JSON.stringify({ usd_byn_auto_enabled: String(next) }) });
+    cfg = res.settings;
+    showToast(`Автообновление курса НБРБ: ${next ? "ВКЛ" : "ВЫКЛ"}`);
+    renderAdminSettings(box);
+  };
+  $("#refreshRateBtn").onclick = async () => {
+    try {
+      const r = await api("/admin/refresh-rate", { method: "POST", body: "{}" });
+      cfg = r.settings;
+      showToast(`Курс обновлён: ${r.rate} BYN / USD`);
+      renderAdminSettings(box);
+    } catch (e) {
+      showToast(e.message);
+    }
+  };
+  box.querySelectorAll("[data-vplay]").forEach((b) => {
+    b.onclick = () => {
+      const old = soundEnabled;
+      soundEnabled = true;
+      playBrideThanksVoice(b.dataset.vplay);
+      soundEnabled = old;
+    };
+  });
+  box.querySelectorAll("[data-vup]").forEach((inp) => {
+    inp.onchange = async () => {
+      const file = inp.files?.[0];
+      const brideKey = inp.dataset.vup;
+      if (!file) return;
+      showToast(`Загружаю озвучку (${BRIDES[brideKey].name_ru})…`);
+      try {
+        const b64 = await new Promise((res, rej) => {
+          const fr = new FileReader();
+          fr.onload = () => res(fr.result);
+          fr.onerror = () => rej(new Error("Ошибка чтения аудиофайла"));
+          fr.readAsDataURL(file);
+        });
+        const ext = (file.name.split(".").pop() || "wav").toLowerCase().replace(/[^a-z0-9]/g, "");
+        const up = await api("/admin/upload-photo", {
+          method: "POST",
+          body: JSON.stringify({
+            data_base64: b64,
+            content_type: file.type || "audio/wav",
+            custom_path: `voices/${brideKey}.${ext}`,
+          }),
+        });
+        const nextVoices = { ...(cfg.bride_voice_urls || {}), [brideKey]: `${up.url}?t=${Date.now()}` };
+        const res = await api("/admin/settings", { method: "POST", body: JSON.stringify({ bride_voice_urls: nextVoices }) });
+        cfg = res.settings;
+        voiceBufferCache.delete(brideKey);
+        showToast(`Озвучка ${BRIDES[brideKey].name_ru} обновлена 🎤`);
+      } catch (e) {
+        showToast(e.message);
+      }
+    };
+  });
+
   $("#saveSettingsBtn").onclick = async () => {
     const notifyVal = $("#stNotifyToken").value.trim();
+    const newRate = Math.max(0.01, Number($("#stUsdtRate").value.replace(",", ".")) || cfg.usdt_byn_rate || 3.0152);
     const payload = {
       shop_name: $("#stShopName").value.trim(),
       currency: $("#stCurrency").value.trim() || "BYN",
@@ -3336,8 +3823,10 @@ function renderAdminSettings(box) {
       delivery_fee: String(Math.max(0, Math.round(Number($("#stDelFee").value.replace(",", ".")) * 100))),
       free_delivery_from: String(Math.max(0, Math.round(Number($("#stFreeFrom").value.replace(",", ".")) * 100))),
       usdt_ton_wallet: $("#stUsdtWallet").value.trim(),
-      usdt_byn_rate: String(Math.max(0.01, Number($("#stUsdtRate").value.replace(",", ".")) || 3.3)),
     };
+    if (Math.abs(newRate - Number(cfg.usdt_byn_rate || 0)) > 0.00001) {
+      payload.usdt_byn_rate = String(newRate);
+    }
     if (notifyVal) payload.notify_bot_token = notifyVal;
 
     try {
@@ -3545,6 +4034,14 @@ async function init() {
     uLang = me.lang || uLang;
     localStorage.setItem("shop_lang", uLang);
     isAdmin = Boolean(me.is_admin);
+    myProfile = {
+      referral_code: me.referral_code || "",
+      referred_by: me.referred_by || null,
+      bonus_points_cents: Number(me.bonus_points_cents || 0),
+      bonus_points_rub_max: Number(me.bonus_points_rub_max || 0),
+      invited_count: Number(me.invited_count || 0),
+      bot_username: me.bot_username || "",
+    };
 
     // Sync warehouse if chosen via Bot (/start -> wh:minsk|borisov) or URL ?wh=
     if (URL_WH === "minsk" || URL_WH === "borisov") {
