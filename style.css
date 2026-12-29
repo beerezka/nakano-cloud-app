@@ -540,13 +540,14 @@ button.link { border: 0; background: none; color: var(--accent); font-weight: 80
    SETTINGS SCREEN + POLISHED WAREHOUSE CARDS + SOUND CONTROLS
    ========================================================================== */
 .settings-tabs {
-  display: flex; gap: 6px; padding: 2px 10px 6px; overflow-x: auto; scrollbar-width: none;
+  display: flex; gap: 5px; padding: 2px 10px 6px; overflow-x: auto; scrollbar-width: none;
 }
 .settings-tabs::-webkit-scrollbar { display: none; }
 .settings-tabs button {
-  flex: 1; white-space: nowrap; padding: 9px 11px; border-radius: 14px;
+  flex: 1 1 0; min-width: 0; white-space: nowrap; padding: 8px 6px; border-radius: 13px;
   border: 1.5px solid var(--card-border); background: var(--card);
-  color: var(--ink); font-weight: 800; font-size: 13px;
+  color: var(--ink); font-weight: 800; font-size: 12px;
+  overflow: hidden; text-overflow: ellipsis;
 }
 .settings-tabs button.active {
   background: linear-gradient(135deg, var(--accent), var(--accent-2));
@@ -874,8 +875,9 @@ input:focus, textarea:focus, select:focus { border-color: var(--accent); }
 .addr-card .addr-city { font-size: 11.5px; font-weight: 900; color: var(--accent); margin-bottom: 2px; }
 .addr-card.borisov .addr-city { color: #1958c2; }
 .copy-btn {
-  flex: none; border: 0; border-radius: 10px; padding: 7px 10px;
-  font-size: 12px; font-weight: 800; color: #fff; background: var(--accent);
+  flex: none; border: 0; border-radius: 10px; padding: 7px 11px;
+  font-size: 11.5px; font-weight: 800; color: #fff; background: var(--accent);
+  white-space: nowrap;
 }
 .addr-card.borisov .copy-btn { background: #2979ff; }
 .ref-code-box {
@@ -898,7 +900,14 @@ input:focus, textarea:focus, select:focus { border-color: var(--accent); }
   padding: 9px; border-radius: 12px; background: var(--surface-soft);
   border: 1.5px solid var(--card-border); margin-bottom: 8px;
 }
-.edit-item-grid { display: grid; grid-template-columns: 1fr 82px 38px; gap: 6px; margin-top: 6px; align-items: center; }
+.edit-item-lbl { font-size: 10.5px; font-weight: 800; color: var(--ink-soft); margin-bottom: 2px; display: block; }
+.edit-item-grid { display: grid; grid-template-columns: 1fr 78px 38px; gap: 6px; margin-top: 6px; align-items: end; }
+.edit-live-total {
+  margin-top: 10px; padding: 9px 12px; border-radius: 12px;
+  background: var(--accent-soft); border: 1.5px solid var(--card-border);
+  display: flex; justify-content: space-between; align-items: center;
+  font-size: 12.5px; font-weight: 900; color: var(--ink); gap: 6px; flex-wrap: wrap;
+}
 .log-list { display: flex; flex-direction: column; gap: 5px; max-height: 260px; overflow-y: auto; margin-top: 8px; }
 .log-line {
   font-size: 11.5px; line-height: 1.35; padding: 6px 8px; border-radius: 9px;
