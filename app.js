@@ -2744,13 +2744,9 @@ async function renderAdminOrders(box) {
         <button data-of="active" class="${adm.orderFilter === "active" ? "active" : ""}" type="button">🔥 Активные</button>
         <button data-of="all" class="${adm.orderFilter === "all" ? "active" : ""}" type="button">🗃 Все заказы</button>
       </div>
-      <div style="display:flex;gap:8px;margin-bottom:6px">
-        <button id="admReloadOrders" class="secondary" style="flex:1" type="button">🔄 Обновить</button>
-        <button id="admExportXlsx" class="primary" style="flex:1.45" type="button">📊 Таблица (.xlsx)</button>
-      </div>
       <div style="display:flex;gap:8px">
-        <button id="admExportXlsxTg" class="secondary" style="flex:1;font-size:12.5px" type="button">📨 .xlsx в Telegram</button>
-        <button id="admExportCsv" class="secondary" style="flex:1;font-size:12.5px" type="button">📄 CSV заказы</button>
+        <button id="admManageOrders" class="primary" style="flex:1" type="button">✏️ Исправить заказы</button>
+        <button id="admOpenExcel" class="secondary" style="flex:1;background:#e8f5e9;color:#1d6f42;border:1.5px solid #a5d6a7;font-weight:800" type="button">📊 Открыть Excel</button>
       </div>
     </div>
     <div id="admOrdersList"><div class="center">Загрузка…</div></div>`;
@@ -2769,10 +2765,8 @@ async function renderAdminOrders(box) {
       renderAdminOrders(box);
     };
   });
-  $("#admReloadOrders").onclick = () => renderAdminOrders(box);
-  $("#admExportXlsx").onclick = exportFullXlsx;
-  $("#admExportXlsxTg").onclick = sendFullXlsxToTg;
-  $("#admExportCsv").onclick = exportOrdersCsv;
+  $("#admManageOrders").onclick = () => openOrdersManagerModal(box);
+  $("#admOpenExcel").onclick = openBrowserExcel;
 
   try {
     const res = await api(`/admin/orders?filter=${adm.orderFilter}&warehouse=${adm.orderWarehouse}&page=${adm.orderPage}`);
@@ -2874,13 +2868,199 @@ async function renderAdminOrders(box) {
   }
 }
 
-function openOrderEditorModal(order, parentBox) {
+async function openBrowserExcel() {
+  if (IS_DEMO) {
+    const url = new URL("./excel.html?demo=1", location.href).href;
+    window.open(url, "_blank", "noopener");
+    showToast("Открыл Excel-таблицу в браузере (демо) 📊");
+    return;
+  }
+  const base = getXlsxBase();
+  if (!base) return showToast("Сервер не настроен");
+  try {
+    showToast("Открываю Excel-таблицу в браузере…");
+    const headers = { "Content-Type": "application/json", "X-Init-Data": tg?.initData || "" };
+    const anon = (window.SHOP_CONFIG?.SUPABASE_ANON_KEY || "").trim();
+    if (anon) {
+      headers.apikey = anon;
+      headers.Authorization = `Bearer ${anon}`;
+    }
+    const res = await fetch(`${base}?action=mint-token`, { method: "POST", headers, body: "{}" });
+    if (!res.ok) throw new Error((await res.text()) || `HTTP ${res.status}`);
+    const data = await res.json();
+    const url = data.url;
+    if (!url) throw new Error("Не удалось получить ссылку на таблицу");
+    if (tg && typeof tg.openLink === "function") {
+      tg.openLink(url);
+    } else {
+      window.open(url, "_blank", "noopener");
+    }
+  } catch (e) {
+    showToast(e.message || "Не удалось открыть Excel-таблицу");
+  }
+}
+
+async function xlsxApiCall(action, method = "GET", bodyObj = null) {
+  if (IS_DEMO) {
+    if (action === "data") return { orders: [...DEMO_DB.orders] };
+    if (action === "order-delete") {
+      const id = Number(bodyObj?.order_id || bodyObj?.id);
+      DEMO_DB.orders = DEMO_DB.orders.filter((o) => Number(o.id) !== id);
+      return { ok: true, deleted_id: id };
+    }
+    if (action === "order-save") {
+      const id = Number(bodyObj?.id || bodyObj?.order_id || 0);
+      const items = bodyObj?.items || [];
+      const sub = items.reduce((s, i) => s + Number(i.price || 0) * Number(i.qty || 1), 0);
+      const fee = Number(bodyObj?.delivery_fee || 0);
+      const bonus = Number(bodyObj?.bonus_used || 0);
+      const tot = Math.max(0, sub - bonus + fee);
+      if (id > 0) {
+        const o = DEMO_DB.orders.find((x) => Number(x.id) === id);
+        if (o) Object.assign(o, { ...bodyObj, subtotal: sub, total: tot, items });
+        return { ok: true, order: o, created: false };
+      }
+      const newId = Math.max(100, ...DEMO_DB.orders.map((x) => Number(x.id || 0))) + 1;
+      const newOrd = { ...bodyObj, id: newId, user_id: 1, subtotal: sub, total: tot, items, created_at: Math.floor(Date.now() / 1000) };
+      DEMO_DB.orders.unshift(newOrd);
+      return { ok: true, order: newOrd, created: true };
+    }
+    return { ok: true };
+  }
+  const base = getXlsxBase();
+  if (!base) throw new Error("Сервер не настроен");
+  const headers = { "X-Init-Data": tg?.initData || "" };
+  const anon = (window.SHOP_CONFIG?.SUPABASE_ANON_KEY || "").trim();
+  if (anon) {
+    headers.apikey = anon;
+    headers.Authorization = `Bearer ${anon}`;
+  }
+  if (bodyObj !== null) headers["Content-Type"] = "application/json";
+  const res = await fetch(`${base}?action=${encodeURIComponent(action)}`, {
+    method,
+    headers,
+    body: bodyObj !== null ? JSON.stringify(bodyObj) : undefined,
+  });
+  if (!res.ok) throw new Error((await res.text()) || `HTTP ${res.status}`);
+  return res.json();
+}
+
+async function openOrdersManagerModal(parentBox) {
+  let allOrders = [];
+  let q = "";
+  const statusRu = { new: "🆕 Новый", confirmed: "✅ Подтв.", done: "🎉 Вып.", cancelled: "❌ Отм." };
+
+  const renderList = (root) => {
+    const listEl = root.querySelector("#omList");
+    if (!listEl) return;
+    const filtered = allOrders.filter((o) => {
+      if (!q) return true;
+      const hay = `${o.id} ${o.name} ${o.username} ${o.phone} ${o.warehouse} ${o.status} ${(o.items || []).map((i) => i.name).join(" ")}`.toLowerCase();
+      return hay.includes(q);
+    });
+    if (!filtered.length) {
+      listEl.innerHTML = `<div style="text-align:center;padding:22px;color:var(--ink-soft)">Заказов не найдено</div>`;
+      return;
+    }
+    listEl.innerHTML = filtered
+      .map((o) => `
+      <div style="border:1.5px solid var(--card-border);background:var(--surface-soft);border-radius:14px;padding:10px;margin-bottom:8px">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:4px">
+          <b>№${o.id} · ${esc(o.warehouse === "borisov" ? "Борисов" : "Минск")}</b>
+          <span class="status-pill status-${esc(o.status)}">${statusRu[o.status] || o.status}</span>
+        </div>
+        <div style="font-size:12.5px;color:var(--ink-soft);margin-bottom:4px">
+          👤 <b>${esc(o.name || "Клиент")}</b> · 📞 ${esc(o.phone || "—")}
+        </div>
+        <div style="font-size:12px;margin-bottom:6px;line-height:1.35">
+          ${(o.items || []).map((i) => `• ${esc(i.name)} ×${i.qty} = <b>${money(Number(i.price || 0) * Number(i.qty || 1))}</b>`).join("<br>") || "—"}
+        </div>
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:6px">
+          <b style="color:var(--accent)">Итого: ${money(Number(o.total || 0))}</b>
+          <div style="display:flex;gap:6px">
+            <button class="secondary" data-om-edit="${o.id}" style="padding:6px 12px;font-size:12.5px" type="button">✏️ Изменить</button>
+            <button class="danger-btn" data-om-del="${o.id}" style="padding:6px 10px;font-size:12.5px" type="button">🗑</button>
+          </div>
+        </div>
+      </div>`)
+      .join("");
+
+    listEl.querySelectorAll("[data-om-edit]").forEach((b) => {
+      b.onclick = () => {
+        const oid = Number(b.dataset.omEdit);
+        const ord = allOrders.find((x) => Number(x.id) === oid);
+        if (ord) openOrderEditorModal(ord, parentBox, () => openOrdersManagerModal(parentBox));
+      };
+    });
+    listEl.querySelectorAll("[data-om-del]").forEach((b) => {
+      b.onclick = async () => {
+        const oid = Number(b.dataset.omDel);
+        if (!confirm(`Удалить заказ №${oid} навсегда? (Если заказ не отменён, остаток товара вернётся на склад.)`)) return;
+        b.disabled = true;
+        try {
+          await xlsxApiCall("order-delete", "POST", { order_id: oid });
+          allOrders = allOrders.filter((x) => Number(x.id) !== oid);
+          showToast(`Заказ №${oid} удалён 🗑`);
+          renderList(root);
+          renderAdminOrders(parentBox);
+        } catch (e) {
+          showToast(e.message);
+          b.disabled = false;
+        }
+      };
+    });
+  };
+
+  openModal(
+    "✏️ Исправить заказы",
+    `<button id="omNewOrder" class="primary" style="width:100%;margin-bottom:8px" type="button">➕ Добавить новый заказ</button>
+     <input id="omSearch" type="search" placeholder="🔍 Поиск по №, имени, телефону, товару…" style="margin-bottom:8px">
+     <div id="omList" style="max-height:56vh;overflow:auto"><div class="center">Загрузка всех заказов…</div></div>`,
+    async (root) => {
+      root.querySelector("#omNewOrder").onclick = () => {
+        openOrderEditorModal(
+          {
+            id: 0,
+            warehouse: adm.orderWarehouse === "borisov" ? "borisov" : "minsk",
+            status: "new",
+            payment_method: "cash",
+            delivery_type: "pickup",
+            name: "",
+            phone: "+375 ",
+            address: "",
+            comment: "",
+            delivery_fee: 0,
+            bonus_used: 0,
+            items: [{ product_id: null, name: "", price: 2000, qty: 1 }],
+          },
+          parentBox,
+          () => openOrdersManagerModal(parentBox),
+        );
+      };
+      root.querySelector("#omSearch").oninput = (e) => {
+        q = e.target.value.trim().toLowerCase();
+        renderList(root);
+      };
+      try {
+        const d = await xlsxApiCall("data", "GET");
+        allOrders = d.orders || [];
+        renderList(root);
+      } catch (e) {
+        root.querySelector("#omList").innerHTML = `<div class="center err">${esc(e.message)}</div>`;
+      }
+    },
+  );
+}
+
+function openOrderEditorModal(order, parentBox, onDone = null) {
+  const isNew = !Number(order?.id);
   let items = (order.items || []).map((i) => ({
     product_id: i.product_id || null,
     name: i.name || "",
     price: Number(i.price || 0),
     qty: Number(i.qty || 1),
   }));
+  if (!items.length) items.push({ product_id: null, name: "", price: 2000, qty: 1 });
 
   const calcTotals = (root) => {
     let sub = 0;
@@ -2898,6 +3078,33 @@ function openOrderEditorModal(order, parentBox) {
 
   const renderBody = () => {
     const html = `
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px">
+        <div>
+          <label style="margin-top:0">Склад</label>
+          <select id="oeWh" style="width:100%;padding:9px;border-radius:12px;border:1.5px solid var(--card-border);font:inherit">
+            <option value="minsk" ${order.warehouse !== "borisov" ? "selected" : ""}>📍 Минск</option>
+            <option value="borisov" ${order.warehouse === "borisov" ? "selected" : ""}>📍 Борисов</option>
+          </select>
+        </div>
+        <div>
+          <label style="margin-top:0">Статус</label>
+          <select id="oeStatus" style="width:100%;padding:9px;border-radius:12px;border:1.5px solid var(--card-border);font:inherit">
+            <option value="new" ${order.status === "new" ? "selected" : ""}>🆕 Новый</option>
+            <option value="confirmed" ${order.status === "confirmed" ? "selected" : ""}>✅ Подтв.</option>
+            <option value="done" ${order.status === "done" ? "selected" : ""}>🎉 Вып.</option>
+            <option value="cancelled" ${order.status === "cancelled" ? "selected" : ""}>❌ Отм.</option>
+          </select>
+        </div>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px">
+        <div><label style="margin-top:0">Имя клиента</label><input id="oeName" value="${esc(order.name || "")}" placeholder="Имя"></div>
+        <div><label style="margin-top:0">Оплата</label>
+          <select id="oePay" style="width:100%;padding:9px;border-radius:12px;border:1.5px solid var(--card-border);font:inherit">
+            <option value="cash" ${order.payment_method !== "usdt_ton" ? "selected" : ""}>💵 Наличные</option>
+            <option value="usdt_ton" ${order.payment_method === "usdt_ton" ? "selected" : ""}>💎 USDT TON</option>
+          </select>
+        </div>
+      </div>
       <div id="oeItems">
         ${items
           .map(
@@ -2928,14 +3135,25 @@ function openOrderEditorModal(order, parentBox) {
       <label>Адрес</label><input id="oeAddr" value="${esc(order.address || "")}">
       <label>Комментарий</label><textarea id="oeComment" rows="2">${esc(order.comment || "")}</textarea>
       <div class="edit-live-total"><span>Итого:</span><span id="oeLiveTotal"></span></div>
-      <button id="oeSave" class="primary" style="margin-top:12px" type="button">💾 Сохранить изменения заказа</button>`;
+      <div style="display:flex;gap:8px;margin-top:12px">
+        <button id="oeSave" class="primary" style="flex:1" type="button">${isNew ? "➕ Создать заказ" : "💾 Сохранить изменения"}</button>
+        ${!isNew ? `<button id="oeDeleteOrder" class="danger-btn" style="padding:0 14px" type="button" title="Удалить заказ">🗑</button>` : ""}
+      </div>`;
 
-    openModal(`✏️ Редактирование заказа №${order.id}`, html, (root) => {
+    openModal(isNew ? "➕ Новый заказ" : `✏️ Заказ №${order.id}`, html, (root) => {
       calcTotals(root);
       root.querySelectorAll("[data-oe-price], [data-oe-qty], #oeFee, #oeBonus").forEach((inp) => {
         inp.addEventListener("input", () => calcTotals(root));
       });
       const readDraft = () => {
+        order.warehouse = root.querySelector("#oeWh")?.value || order.warehouse;
+        order.status = root.querySelector("#oeStatus")?.value || order.status;
+        order.name = root.querySelector("#oeName")?.value || "";
+        order.payment_method = root.querySelector("#oePay")?.value || order.payment_method;
+        order.delivery_type = root.querySelector("#oeDelType")?.value || order.delivery_type;
+        order.phone = root.querySelector("#oePhone")?.value || "";
+        order.address = root.querySelector("#oeAddr")?.value || "";
+        order.comment = root.querySelector("#oeComment")?.value || "";
         items = items.map((it, idx) => ({
           ...it,
           name: root.querySelector(`[data-oe-name="${idx}"]`)?.value.trim() || it.name,
@@ -2945,7 +3163,7 @@ function openOrderEditorModal(order, parentBox) {
       };
       root.querySelector("#oeAddItem").onclick = () => {
         readDraft();
-        items.push({ product_id: null, name: "Новая позиция", price: 0, qty: 1 });
+        items.push({ product_id: null, name: "", price: 2000, qty: 1 });
         renderBody();
       };
       root.querySelectorAll("[data-oe-del]").forEach((b) => {
@@ -2958,29 +3176,48 @@ function openOrderEditorModal(order, parentBox) {
       });
       root.querySelector("#oeSave").onclick = async () => {
         readDraft();
+        const cleanItems = items.filter((it) => String(it.name || "").trim().length > 0);
+        if (!cleanItems.length) return showToast("Введите название хотя бы для 1 позиции");
         const fee = Math.max(0, Math.round((Number(String(root.querySelector("#oeFee").value || 0).replace(",", ".")) || 0) * 100));
         const bonus = Math.max(0, Math.round((Number(String(root.querySelector("#oeBonus").value || 0).replace(",", ".")) || 0) * 100));
         try {
-          await api("/admin/order-edit", {
-            method: "POST",
-            body: JSON.stringify({
-              order_id: Number(order.id),
-              items,
-              delivery_fee: fee,
-              bonus_used: bonus,
-              delivery_type: root.querySelector("#oeDelType").value,
-              phone: root.querySelector("#oePhone").value.trim(),
-              address: root.querySelector("#oeAddr").value.trim(),
-              comment: root.querySelector("#oeComment").value.trim(),
-            }),
+          const res = await xlsxApiCall("order-save", "POST", {
+            id: isNew ? undefined : Number(order.id),
+            warehouse: order.warehouse,
+            status: order.status,
+            name: order.name.trim() || "Клиент",
+            payment_method: order.payment_method,
+            items: cleanItems,
+            delivery_fee: fee,
+            bonus_used: bonus,
+            delivery_type: order.delivery_type,
+            phone: order.phone.trim() || "+375",
+            address: order.address.trim(),
+            comment: order.comment.trim(),
           });
-          closeModal();
-          showToast(`Заказ №${order.id} обновлён ✨`);
+          showToast(isNew ? `Заказ №${res.order?.id || ""} создан ✨` : `Заказ №${order.id} обновлён ✨`);
           renderAdminOrders(parentBox);
+          if (onDone) onDone();
+          else closeModal();
         } catch (e) {
           showToast(e.message);
         }
       };
+      const delBtn = root.querySelector("#oeDeleteOrder");
+      if (delBtn) {
+        delBtn.onclick = async () => {
+          if (!confirm(`Удалить заказ №${order.id} навсегда?`)) return;
+          try {
+            await xlsxApiCall("order-delete", "POST", { order_id: Number(order.id) });
+            showToast(`Заказ №${order.id} удалён 🗑`);
+            renderAdminOrders(parentBox);
+            if (onDone) onDone();
+            else closeModal();
+          } catch (e) {
+            showToast(e.message);
+          }
+        };
+      }
     });
   };
   renderBody();
