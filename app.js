@@ -2164,7 +2164,7 @@ function renderSettingsStyleTab(box, curBride) {
         pickupAddressFor("minsk")
           ? `<div class="addr-card">
               <div style="min-width:0;flex:1">
-                <div class="addr-city">📍 ${T("city_minsk")} · Доставка: ${cfg.delivery_enabled_minsk ? "🟢 вкл" : "🔴 выкл"}</div>
+                <div class="addr-city">📍 ${T("city_minsk")} · <span style="white-space:nowrap">Доставка: ${cfg.delivery_enabled_minsk ? "🟢 вкл" : "🔴 выкл"}</span></div>
                 <div class="addr-txt">${esc(pickupAddressFor("minsk"))}</div>
               </div>
               <button class="copy-btn" data-copy-addr="minsk" type="button">📋 Скопировать</button>
@@ -2175,7 +2175,7 @@ function renderSettingsStyleTab(box, curBride) {
         pickupAddressFor("borisov")
           ? `<div class="addr-card borisov">
               <div style="min-width:0;flex:1">
-                <div class="addr-city">📍 ${T("city_borisov")} · Доставка: ${cfg.delivery_enabled_borisov ? "🟢 вкл" : "🔴 выкл"}</div>
+                <div class="addr-city">📍 ${T("city_borisov")} · <span style="white-space:nowrap">Доставка: ${cfg.delivery_enabled_borisov ? "🟢 вкл" : "🔴 выкл"}</span></div>
                 <div class="addr-txt">${esc(pickupAddressFor("borisov"))}</div>
               </div>
               <button class="copy-btn" data-copy-addr="borisov" type="button">📋 Скопировать</button>
