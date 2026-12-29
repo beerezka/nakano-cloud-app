@@ -1219,7 +1219,7 @@ async function demoApi(route, opts = {}) {
       delivery_fee: Number(body.delivery_fee),
       free_delivery_from: Number(body.free_delivery_from),
       min_age: Number(body.min_age),
-      usdt_byn_rate: Number(body.usdt_byn_rate) || 3.3,
+      usdt_byn_rate: body.usdt_byn_rate !== undefined ? (Number(body.usdt_byn_rate) || cfg.usdt_byn_rate || 3.0152) : cfg.usdt_byn_rate,
     });
     if (body.notify_bot_token && body.notify_bot_token !== "CLEAR") {
       adm.hasNotifyBot = true;
